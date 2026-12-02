@@ -21,3 +21,18 @@ This release builds on merged PR #1. Changes are source implementations, not a v
 | QA | New logic tests, JS syntax checks, migrations and release checklist | Full dependencies, Shopify CLI, Liquid rendering, physical devices, performance, WCAG and provider validation remain release gates |
 
 No PostgreSQL, Redis, separate video storage or mandatory social OAuth added. Existing SQLite holds only operational records; content and presets remain Shopify-owned. Never publish UGC without merchant review. Store owner must finalize rights wording, privacy policy, commercial pricing and provider approvals.
+
+## Advanced commerce release
+
+| Feature | Source implementation | Remaining boundaries |
+| --- | --- | --- |
+| Feed and product targeting | Shopify paginated all-videos feed; section rendering navigates between populated pages without closing the player; one page of cards/templates retained; app-owned product reference index with incremental backfill | Shopify pagination ceiling (25,000 items), page size up to 25, product index up to 50 references. Empty filtered pages require normal page navigation; smart playlist scans remain bounded. |
+| Playback and cart | Optional native mini-player within the current document, next-video metadata preload, Dawn-style closed cart drawer refresh and integration events | No cross-document mini-player, no prefetch guarantee, no universal third-party cart drawer compatibility. Social playback remains provider-controlled. |
+| UGC files | Opt-in staged direct upload, declared maximum 25 MB, expiring/revocable intake, up to 20 upload attempts per link, merchant moderation | Shopify CDN files can be public before moderation. Validate signed-upload limits and processing; rejected or abandoned files must be reviewed and removed in Shopify Files. |
+| AI | Optional authorized frame recognition and catalog suggestions, original audio/video transcription, timed WebVTT draft generation with compatible provider models | Merchant supplies the file; not automated whole-video frame scanning. No provider called in offline tests; paid usage requires explicit config. |
+| Creator terms | Approved external agreement reference, current commission rate and last-30-day estimates | No contract generation/signature, historical payout ledger or automated payments. |
+| Analytics | Explicit line-refund merchandise reconciliation, consented browser-tab CTA experiment with score intervals and imbalance check, opt-in same-tab assisted checkout signals | Unallocated cash refunds, tax, shipping and missed webhooks cannot be assigned reliably. Assisted checkout events are not verified paid revenue. No causal sales or automatic winner claim. |
+| Health | Optional bounded official social embed diagnostics, scheduler cursor and cached results, manual content-health action | Provider errors are not confirmed playback failures; actual account/access and regional behavior require testing. No automatic unpublish. |
+| Billing | Atomic monthly attempt-based plan allowances for imports, syncs, widget creation, UGC upload and AI requests | Actual Shopify plans and allowance values must be selected/configured; no usage-based charges enabled. |
+
+Source-code release only. No PostgreSQL, Redis or separate video store. Live build, Shopify CLI validation, credential-dependent workflows, physical-device testing and WCAG 2.2 AA audit remain open release gates. The previous implementation table is retained as historical context; the advanced release rows supersede it where applicable.

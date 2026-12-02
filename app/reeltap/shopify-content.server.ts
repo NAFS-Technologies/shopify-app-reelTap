@@ -3,6 +3,7 @@ import type { authenticate } from "../shopify.server";
 import { normalizeTiming,parseCaptions } from "./timing.mjs";
 import { normalizeRule,smartSelect } from "./smart.mjs";
 import db from "../db.server";
+import {productFeedHandle,mergeProductFeed} from "./product-index.mjs";
 import {safeCover} from "./library.mjs";
 import { parseSocial, instagramUsername } from "./social.mjs";
 
@@ -69,19 +70,23 @@ export async function listFiles(admin: Admin) {
     "query ReelTapFiles{files(first:50,query:\"media_type:VIDEO\",sortKey:CREATED_AT,reverse:true){nodes{__typename id alt fileStatus} pageInfo{hasNextPage endCursor}}}");
   return data.files.nodes.filter(f=>f.__typename==="Video"&&f.fileStatus==="READY");
 }
-export async function importFile(admin: Admin, id: string, title: string) {
+export async function importFile(admin: Admin, id: string, title: string, creator="") {
   if (!/^gid:\/\/shopify\/Video\/\d+$/.test(id)) throw new Error("Select a Shopify video.");
   const data = await gql<{node:{__typename:string;fileStatus:string}|null}>(admin,
     "query ReelTapFile($id:ID!){node(id:$id){__typename ... on Video{fileStatus}}}",{id});
   if(data.node?.__typename!=="Video"||data.node.fileStatus!=="READY") throw new Error("Video is not ready or does not belong to this store.");
   const handle=handleFor("shopify",id);
   if(await find(admin,VIDEO,handle))return false;
-  await create(admin,VIDEO,handle,{title:title.trim().replace(/\s+/g," ").slice(0,120)||"Shopify video",platform:"shopify",video_file:id,external_id:id,imported_at:new Date().toISOString()},true);
+  await create(admin,VIDEO,handle,{title:title.trim().replace(/\s+/g," ").slice(0,120)||"Shopify video",platform:"shopify",video_file:id,external_id:id,imported_at:new Date().toISOString(),...(creator?{creator:creator.trim().slice(0,120)}:{})},true);
   return true;
 }
 export async function updateVideo(admin:Admin,handle:string,title:string,playlist:string,products:string[],publish:boolean,thumbnail:string,transcript:string,timing:unknown,captions:string) {
   const entry=await find(admin,VIDEO,handle);
   if(!entry)throw new Error("Video no longer exists.");
+  if(publish&&getField(entry,"platform")==="shopify"){
+    const r=await gql<{node:{fileStatus?:string}|null}>(admin,"query ReelTapPublishReady($id:ID!){node(id:$id){... on Video{fileStatus}}}",{id:getField(entry,"video_file")});
+    if(r.node?.fileStatus!=="READY")throw new Error("Shopify video is not ready.");
+  }
   title=title.trim();playlist=playlist.trim();
   if(!title||title.length>120||/[\r\n]/.test(title)||playlist.length>80||/[\r\n]/.test(playlist))throw new Error("Enter a title (1–120 characters) and optional playlist (up to 80 characters).");
   if(products.length>10||products.some(id=>!/^gid:\/\/shopify\/Product\/\d+$/.test(id)))throw new Error("Choose at most 10 products.");
@@ -102,7 +107,9 @@ export async function updateVideo(admin:Admin,handle:string,title:string,playlis
   const data=await gql<{metaobjectUpdate:Mutation}>(admin,
     "mutation ReelTapUpdate($id:ID!,$input:MetaobjectUpdateInput!){metaobjectUpdate(id:$id,metaobject:$input){metaobject{id} userErrors{message}}}",
     {id:entry.id,input:{fields:asFields({title,playlist,products:JSON.stringify(ids),thumbnail:JSON.stringify(thumbnail?[thumbnail]:[]),transcript:transcript.trim(),timing:JSON.stringify(cues),captions:JSON.stringify(captionCues),caption_source:captions.trim()}),capabilities:{publishable:{status:publish?"ACTIVE":"DRAFT"}}}});
-  return check(data.metaobjectUpdate);
+  const result=check(data.metaobjectUpdate);
+  try{await syncProductIndex(admin,entry.id,videoView(entry).products,ids,publish);}catch{throw new Error("Video saved in Shopify, but the product feed index needs repair. Rebuild it from Content health.");}
+  return result;
 }
 export async function deleteVideo(admin:Admin,handle:string){
   const entry=await find(admin,VIDEO,handle);
@@ -110,11 +117,12 @@ export async function deleteVideo(admin:Admin,handle:string){
   const data=await gql<{metaobjectDelete:{deletedId:string|null;userErrors:{message:string}[]}}>(admin,
     "mutation ReelTapDelete($id:ID!){metaobjectDelete(id:$id){deletedId userErrors{message}}}",{id:entry.id});
   if(data.metaobjectDelete.userErrors.length)throw new Error(data.metaobjectDelete.userErrors.map(e=>e.message).join("; "));
+  try{await syncProductIndex(admin,entry.id,videoView(entry).products,[],false);}catch{/* Shopify removes deleted references; remaining index entries are filtered at render time. */}
 }
 export function videoView(entry:Entry){
   let products:string[]=[];
   try{const parsed:unknown=JSON.parse(getField(entry,"products")||"[]");if(Array.isArray(parsed))products=parsed.filter((p):p is string=>typeof p==="string");}catch{/* corrupted references can be replaced */}
-  return {id:entry.id,handle:entry.handle,title:getField(entry,"title"),platform:getField(entry,"platform"),permalink:getField(entry,"permalink"),playlist:getField(entry,"playlist"),products,thumbnail:getThumbnail(entry),transcript:getField(entry,"transcript"),timing:readTiming(entry),captions:getField(entry,"caption_source"),importedAt:getField(entry,"imported_at"),published:entry.capabilities.publishable?.status==="ACTIVE",sourceCaption:getField(entry,"source_caption"),creator:getField(entry,"creator"),postedAt:getField(entry,"posted_at"),socialCover:Date.parse(getField(entry,"cover_expires"))>Date.now()?safeCover(getField(entry,"social_cover")):"",fileId:getField(entry,"video_file"),externalId:getField(entry,"external_id")};
+  return {id:entry.id,handle:entry.handle,title:getField(entry,"title"),platform:getField(entry,"platform"),permalink:getField(entry,"permalink"),playlist:getField(entry,"playlist"),products,thumbnail:getThumbnail(entry),transcript:getField(entry,"transcript"),timing:readTiming(entry),captions:getField(entry,"caption_source"),importedAt:getField(entry,"imported_at"),published:entry.capabilities.publishable?.status==="ACTIVE",healthStatus:getField(entry,"health_status"),healthCheckedAt:getField(entry,"health_checked_at"),sourceCaption:getField(entry,"source_caption"),creator:getField(entry,"creator"),postedAt:getField(entry,"posted_at"),socialCover:Date.parse(getField(entry,"cover_expires"))>Date.now()?safeCover(getField(entry,"social_cover")):"",fileId:getField(entry,"video_file"),externalId:getField(entry,"external_id")};
 }
 export const instagramConfigured=()=>Boolean(process.env.META_IG_ID&&process.env.META_ACCESS_TOKEN&&/^v\d+\.\d+$/.test(process.env.META_GRAPH_VERSION||""));
 export async function saveSource(admin:Admin,raw:string){
@@ -261,10 +269,44 @@ export async function setVideoState(admin:Admin,handle:string,publish:boolean){
     const r=await gql<{node:{fileStatus?:string}|null}>(admin,"query ReadyVideo($id:ID!){node(id:$id){... on Video{fileStatus}}}",{id:getField(entry,"video_file")});
     if(r.node?.fileStatus!=="READY")throw new Error("Shopify video is not ready.");
   }
-  return patchVideo(admin,entry.id,{},publish);
+  const result=await patchVideo(admin,entry.id,{},publish);
+  try{const products=videoView(entry).products;await syncProductIndex(admin,entry.id,products,products,publish);}catch{throw new Error("Publication state saved, but the product feed index needs repair. Rebuild it from Content health.");}
+  return result;
 }
 
 async function sellingScores(shop:string){
   const rows=await db.reelSale.groupBy({by:["video"],where:{shop,createdAt:{gte:new Date(Date.now()-30*86400000)}},_sum:{quantity:true}});
   return Object.fromEntries(rows.map(row=>[row.video,row._sum.quantity||0]));
+}
+
+const PRODUCT_FEED="$app:reeltap_product_feed";
+const indexLocks=new Map<string,Promise<void>>();
+async function withProductLock(product:string,work:()=>Promise<void>){
+  const prior=indexLocks.get(product)||Promise.resolve();
+  const next=prior.catch(()=>{}).then(work);indexLocks.set(product,next);
+  try{await next;}finally{if(indexLocks.get(product)===next)indexLocks.delete(product);}
+}
+async function writeProductIndex(admin:Admin,product:string,id:string,include:boolean){
+  const handle=productFeedHandle(product);
+  await withProductLock(product,async()=>{
+    const existing=await find(admin,PRODUCT_FEED,handle);
+    if(!existing&&!include)return;
+    let previous:string[]=[];
+    if(existing){try{const parsed:unknown=JSON.parse(getField(existing,"videos")||"[]");if(Array.isArray(parsed))previous=parsed.filter((x):x is string=>typeof x==="string");}catch{/* Repair invalid index. */}}
+    const videos=mergeProductFeed(previous,id,include);
+    if(existing&&JSON.stringify(previous)===JSON.stringify(videos))return;
+    const result=await gql<{metaobjectUpsert:Mutation}>(admin,"mutation ReelTapProductFeed($handle:MetaobjectHandleInput!,$input:MetaobjectUpsertInput!){metaobjectUpsert(handle:$handle,metaobject:$input){metaobject{id} userErrors{message}}}",{handle:{type:PRODUCT_FEED,handle},input:{fields:asFields({product_key:handle,videos:JSON.stringify(videos)})}});
+    check(result.metaobjectUpsert);
+  });
+}
+async function syncProductIndex(admin:Admin,id:string,oldProducts:string[],newProducts:string[],published:boolean){
+  for(const product of new Set([...oldProducts,...newProducts])){
+    await writeProductIndex(admin,product,id,published&&newProducts.includes(product));
+  }
+}
+export async function runProductIndexBatch(admin:Admin,after:string|null){
+  const page=await listVideos(admin,after,10);
+  let indexed=0;
+  for(const entry of page.nodes){const video=videoView(entry);await syncProductIndex(admin,video.id,[],video.products,video.published);indexed++;}
+  return {cursor:page.pageInfo.hasNextPage?page.pageInfo.endCursor:null,indexed};
 }

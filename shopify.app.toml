@@ -28,17 +28,17 @@ api_version = "2026-10"
   [[webhooks.subscriptions]]
   uri = "/webhooks/orders/paid"
   topics = ["orders/paid"]
-  include_fields = ["id","admin_graphql_api_id","test","cancelled_at","financial_status","currency","created_at","updated_at","line_items"]
+  include_fields = ["id","admin_graphql_api_id","test","cancelled_at","financial_status","currency","created_at","updated_at","line_items","refunds"]
 
   [[webhooks.subscriptions]]
   uri = "/webhooks/orders/cancelled"
   topics = ["orders/cancelled"]
-  include_fields = ["id","admin_graphql_api_id","test","currency","created_at","updated_at","line_items"]
+  include_fields = ["id","admin_graphql_api_id","test","currency","created_at","updated_at","line_items","refunds"]
 
   [[webhooks.subscriptions]]
   uri = "/webhooks/orders/updated"
   topics = ["orders/updated"]
-  include_fields = ["id","admin_graphql_api_id","test","cancelled_at","financial_status","currency","created_at","updated_at","line_items"]
+  include_fields = ["id","admin_graphql_api_id","test","cancelled_at","financial_status","currency","created_at","updated_at","line_items","refunds"]
 
 [metaobjects.app.reeltap_video]
 name = "ReelTap video"
@@ -159,3 +159,23 @@ required = true
 name = "Widget configuration"
 type = "json"
 required = true
+
+[metaobjects.app.reeltap_video.fields.health_status]
+name = "Provider health status"
+type = "single_line_text_field"
+[metaobjects.app.reeltap_video.fields.health_checked_at]
+name = "Last provider diagnostic"
+type = "date_time"
+
+[metaobjects.app.reeltap_product_feed]
+name = "ReelTap product feed index"
+access.admin = "merchant_read"
+access.storefront = "public_read"
+display_name_field = "product_key"
+[metaobjects.app.reeltap_product_feed.fields.product_key]
+name = "Product index key"
+type = "single_line_text_field"
+required = true
+[metaobjects.app.reeltap_product_feed.fields.videos]
+name = "Indexed video references"
+type = "list.metaobject_reference<$app:reeltap_video>"

@@ -2,20 +2,20 @@ import {createHash,randomBytes,randomUUID} from "node:crypto";
 import db from "../db.server";
 import {parseSocial} from "./social.mjs";
 import {submissionName,validSubmissionToken,eligibleLink} from "./ugc-core.mjs";
-import {importSocial,type Admin} from "./shopify-content.server";
+import {importSocial,importFile,type Admin} from "./shopify-content.server";
 const digest=(token:string)=>createHash("sha256").update(token).digest("hex");
-export async function createIntake(shop:string){
+export async function createIntake(shop:string,allowUploads=false){
   const raw=randomBytes(32).toString("base64url"),id=digest(raw);
   const url=new URL("/ugc/"+raw,process.env.SHOPIFY_APP_URL||"");
   if(url.protocol!=="https:")throw new Error("A public HTTPS app URL is required.");
-  await db.$transaction([db.reelIntake.updateMany({where:{shop,revoked:false},data:{revoked:true}}),db.reelIntake.create({data:{id,shop,expiresAt:new Date(Date.now()+30*86400000)}})]);
+  await db.$transaction([db.reelIntake.updateMany({where:{shop,revoked:false},data:{revoked:true}}),db.reelIntake.create({data:{id,shop,allowUploads,expiresAt:new Date(Date.now()+30*86400000)}})]);
   return url.href;
 }
 export async function revokeIntake(shop:string){await db.reelIntake.updateMany({where:{shop,revoked:false},data:{revoked:true}});}
-export async function lookupIntake(raw:string){
+export async function lookupIntake(raw:string,allowExhausted=false){
   if(!validSubmissionToken(raw))return null;
   const link=await db.reelIntake.findUnique({where:{id:digest(raw)}});
-  return eligibleLink(link)?link:null;
+  return (allowExhausted?Boolean(link&&!link.revoked&&link.expiresAt>new Date()):eligibleLink(link))?link:null;
 }
 export async function acceptSubmission(raw:string,input:{link:string;creator:string;rights:boolean}){
   if(!input.rights)throw new Error("Confirm you have the rights to share the video.");
@@ -32,7 +32,7 @@ export async function acceptSubmission(raw:string,input:{link:string;creator:str
   });
 }
 export async function intakeStatus(shop:string){
-  const [active,items]=await Promise.all([db.reelIntake.findFirst({where:{shop,revoked:false,expiresAt:{gt:new Date()}},select:{expiresAt:true,count:true}}),db.reelSubmission.findMany({where:{shop},orderBy:{createdAt:"desc"},take:100})]);
+  const [active,items]=await Promise.all([db.reelIntake.findFirst({where:{shop,revoked:false,expiresAt:{gt:new Date()}},select:{expiresAt:true,count:true,allowUploads:true,uploadCount:true}}),db.reelSubmission.findMany({where:{shop},orderBy:{createdAt:"desc"},take:100})]);
   return {active,items};
 }
 export async function moderateSubmission(admin:Admin,shop:string,id:string,decision:string){
@@ -44,7 +44,7 @@ export async function moderateSubmission(admin:Admin,shop:string,id:string,decis
   const claim=await db.reelSubmission.updateMany({where:{shop,id,status:"pending"},data:{status:"processing"}});
   if(!claim.count)throw new Error("Submission already processing.");
   try{
-    const imported=await importSocial(admin,row.permalink,"",{creator:row.creator,onlyNew:true});
+    const imported=row.fileId?await importFile(admin,row.fileId,"Customer video · "+row.creator,row.creator):await importSocial(admin,row.permalink,"",{creator:row.creator,onlyNew:true});
     await db.reelSubmission.updateMany({where:{shop,id},data:{status:imported?"imported":"duplicate"}});
   }catch(e){await db.reelSubmission.updateMany({where:{shop,id},data:{status:"pending"}});throw e;}
 }

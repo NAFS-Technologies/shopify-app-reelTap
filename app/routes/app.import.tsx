@@ -1,3 +1,4 @@
+import {reserveUsage} from "../reeltap/quota.server";
 import {requireActivePlan} from "../reeltap/pricing.server";
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -20,13 +21,14 @@ export async function action({request}:ActionFunctionArgs){
       case "social":{
         if(value("rights")!=="true")throw new Error("Confirm that you have permission to display the videos.");
         let added=0,skipped=0;const errors:string[]=[];
-        for(const link of uniqueLinks(value("links"))){
+        const links=uniqueLinks(value("links"));await reserveUsage(admin,session.shop,"imports",links.length);
+        for(const link of links){
           try{if(await importSocial(admin,link))added++;else skipped++;}
           catch(error){errors.push(error instanceof Error?error.message:"Import failed.");}
         }
         return {message:added+" imported, "+skipped+" already in library"+(errors.length?", "+errors.length+" failed. "+errors.join(" | "):"."),error:errors.length>0};
       }
-      case "file": return {message:await importFile(admin,value("file"),value("title"))?"Video imported as draft.":"Video already exists.",error:false};
+      case "file": await reserveUsage(admin,session.shop,"imports"); return {message:await importFile(admin,value("file"),value("title"))?"Video imported as draft.":"Video already exists.",error:false};
       default:throw new Error("Unknown action.");
     }
   }catch(error){return {message:error instanceof Error?error.message:"Request failed.",error:true};}

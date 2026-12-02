@@ -1,11 +1,13 @@
+import {reserveUsage} from "../reeltap/quota.server";
 import {requireActivePlan} from "../reeltap/pricing.server";
 import { timingSafeEqual } from "node:crypto";
 import type { ActionFunctionArgs } from "react-router";
 import db from "../db.server";
 import { unauthenticated } from "../shopify.server";
-import { listSources,getField,syncInstagram,instagramConfigured,refreshSmartPlaylists } from "../reeltap/shopify-content.server";
+import { listSources,getField,syncInstagram,instagramConfigured,refreshSmartPlaylists,runProductIndexBatch } from "../reeltap/shopify-content.server";
 import {syncTikTok,tiktokConfigured} from "../reeltap/tiktok.server";
 import {runCampaigns} from "../reeltap/campaign.server";
+import {runSocialHealthBatch} from "../reeltap/social-health.server";
 import {prune} from "../reeltap/analytics.server";
 const HOUR=3600000;
 export async function action({request}:ActionFunctionArgs){
@@ -29,15 +31,17 @@ export async function action({request}:ActionFunctionArgs){
       const {admin}=await unauthenticated.admin(domain);
       await requireActivePlan(admin,domain);
       const state=await db.reelSyncState.findUniqueOrThrow({where:{shop:domain}});
+      try{const index=await runProductIndexBatch(admin,state.indexCursor);await db.reelSyncState.updateMany({where:{shop:domain},data:{indexCursor:index.cursor}});}catch{/* Retry from the saved index cursor. */}
+      try{const health=await runSocialHealthBatch(admin,state.healthCursor);await db.reelSyncState.updateMany({where:{shop:domain},data:{healthCursor:health.cursor}});}catch{/* Resume from the saved cursor; do not interrupt import sync. */}
       const page=instagramConfigured()?await listSources(admin,state.cursor,5):{nodes:[],pageInfo:{hasNextPage:false,endCursor:null}};
       let failed=0,added=0;
       for(const source of page.nodes){
-        try{added+=(await syncInstagram(admin,getField(source,"username"))).added;}catch{failed++;}
+        try{await reserveUsage(admin,domain,"syncs");added+=(await syncInstagram(admin,getField(source,"username"))).added;}catch{failed++;}
       }
       const next=page.pageInfo.hasNextPage?page.pageInfo.endCursor:null;
       let tiktokAdded=0;
       if(!next&&tiktokConfigured()&&await db.reelTikTok.findFirst({where:{shop:domain,confirmed:true},select:{shop:true}})){
-        try{tiktokAdded=(await syncTikTok(admin,domain)).added;}catch{failed++;}
+        try{await reserveUsage(admin,domain,"syncs");tiktokAdded=(await syncTikTok(admin,domain)).added;}catch{failed++;}
       }
       const refreshed=next?0:await refreshSmartPlaylists(admin,domain);
       await db.reelSyncState.update({where:{shop:domain},data:{cursor:next,lastRun:now,lockedUntil:null,status:failed?"partial":"success",nextRun:new Date(Date.now()+(next?0:failed?HOUR:4*HOUR))}});

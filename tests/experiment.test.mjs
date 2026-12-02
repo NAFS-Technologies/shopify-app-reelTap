@@ -1,0 +1,5 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {experimentEvent,wilson,compareArms} from "../app/reeltap/experiment.mjs";
+test("experiment events are session and arm scoped",()=>{const id="exp:12345678-1234-1234-1234-123456789abc";assert.equal(experimentEvent("experiment_cart",id,"home-b").variant,"b");assert.equal(experimentEvent("experiment_cart",id,"home-b").converted,true);assert.equal(experimentEvent("experiment_cart","bad","home-b"),null);assert.equal(experimentEvent("experiment_cart",id,"home-c"),null);});
+test("confidence intervals guard small samples and unequal allocation",()=>{assert.equal(wilson(4,3),null);assert.equal(compareArms({sessions:10,converted:1},{sessions:10,converted:8}).inconclusive,true);assert.equal(compareArms({sessions:1000,converted:100},{sessions:1000,converted:200}).inconclusive,false);assert.equal(compareArms({sessions:1000,converted:100},{sessions:300,converted:80}).imbalance,true);assert.equal(compareArms({sessions:1000,converted:100},{sessions:1000,converted:100}).inconclusive,true);});

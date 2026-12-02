@@ -1,13 +1,14 @@
 import type {LoaderFunctionArgs} from "react-router";
 import {useLoaderData} from "react-router";
 import {authenticate} from "../shopify.server";
+import {usageReport} from "../reeltap/quota.server";
 import {getPricing,enforcementEnabled} from "../reeltap/pricing.server";
 export async function loader({request}:LoaderFunctionArgs){
   const {admin,session}=await authenticate.admin(request);
-  return {pricing:await getPricing(admin,session.shop,true),enforced:enforcementEnabled()};
+  return {pricing:await getPricing(admin,session.shop,true),enforced:enforcementEnabled(),usage:await usageReport(admin,session.shop)};
 }
 export default function Settings(){
-  const {pricing,enforced}=useLoaderData<typeof loader>();
+  const {pricing,enforced,usage}=useLoaderData<typeof loader>();
   return <s-page heading="Settings">
     <s-section heading="Plan and billing">
       <s-paragraph>ReelTap uses Shopify-hosted App Pricing. No card details or payment data are handled by ReelTap.</s-paragraph>
@@ -17,6 +18,7 @@ export default function Settings(){
       {(pricing.status==="unavailable"||pricing.status==="unconfigured")&&<s-banner tone="warning">Subscription status unavailable. Check Partner API access. This does not mean the subscription has been cancelled.</s-banner>}
       {pricing.url?<s-link href={pricing.url} target="_blank">View or change plan in Shopify</s-link>:<s-banner tone="info">Development mode: pricing plans have not been enabled. Configure plans in the Partner Dashboard first.</s-banner>}
     </s-section>
+    <s-section heading="Monthly usage"><s-paragraph>UTC calendar month {usage.month}. Limits count reserved attempts, not successful imports, and are separate from Shopify billing.</s-paragraph>{!usage.configured?<s-paragraph>Plan usage limits have not been configured.</s-paragraph>:!usage.available?<s-banner tone="warning">Usage allowance cannot be verified.</s-banner>:<s-table><s-table-header-row><s-table-header>Operation</s-table-header><s-table-header>Used</s-table-header><s-table-header>Limit</s-table-header></s-table-header-row><s-table-body>{usage.rows.map(r=><s-table-row key={r.kind}><s-table-cell>{r.kind}</s-table-cell><s-table-cell>{r.used}</s-table-cell><s-table-cell>{r.limit===null?"Unlimited":r.limit}</s-table-cell></s-table-row>)}</s-table-body></s-table>}</s-section>
     <s-section heading="Privacy and data">
       <s-paragraph>Video event IDs and order references are hashed. Event and order attribution records are retained for up to 90 days when maintenance is configured. Original videos remain in Shopify or the social provider.</s-paragraph>
       <s-stack direction="inline" gap="base"><s-link href="/app/analytics">Manage tracking</s-link><s-link href="/app/privacy">Privacy request inbox</s-link></s-stack>

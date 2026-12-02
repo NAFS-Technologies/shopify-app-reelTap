@@ -2,6 +2,7 @@ import {createHmac,randomBytes,timingSafeEqual} from "node:crypto";
 import db from "../db.server";
 import {gql,type Admin} from "./shopify-content.server";
 import {normalizeEvent,taggedLines,hasTaggedLine} from "./analytics-core.mjs";
+import {experimentEvent,compareArms} from "./experiment.mjs";
 import {snapshotDecision} from "./order-snapshot.mjs";
 const dayMs=86400000;
 const digest=(value:string)=>createHmac("sha256",process.env.SHOPIFY_API_SECRET||"").update(value).digest("hex");
@@ -50,11 +51,17 @@ export async function ingest(shop:string,key:string,data:unknown){
   if(rate.size>=10000&&!rate.has(shop))return 429;
   const previous=rate.get(shop), count=previous?.minute===minute?previous.count+1:1;
   rate.set(shop,{minute,count});if(count>600)return 429;
+  if(event.kind==="experiment_exposure"||event.kind==="experiment_cart"){
+    const experiment=experimentEvent(event.kind,event.id,event.widget);if(!experiment)return 400;
+    const id=digest(shop+":experiment:"+experiment.widget+":"+experiment.session);
+    await db.$transaction(async tx=>{await tx.reelExperiment.upsert({where:{id},create:{id,shop,widget:experiment.widget,variant:experiment.variant,converted:experiment.converted},update:{}});if(experiment.converted)await tx.reelExperiment.updateMany({where:{id,shop,variant:experiment.variant},data:{converted:true}});});
+    return 204;
+  }
   const id=digest(shop+":event:"+event.id+":"+event.kind+":"+event.video+":"+event.widget);
   await db.reelEvent.upsert({where:{id},create:{id,shop,video:event.video,widget:event.widget,kind:event.kind,amount:event.amount},update:{}});
   return 204;
 }
-type OrderPayload={id?:string|number;admin_graphql_api_id?:string;cancelled_at?:string|null;test?:boolean;financial_status?:string;line_items?:unknown;currency?:string;updated_at?:string;created_at?:string};
+type OrderPayload={id?:string|number;admin_graphql_api_id?:string;cancelled_at?:string|null;test?:boolean;financial_status?:string;line_items?:unknown;refunds?:unknown;currency?:string;updated_at?:string;created_at?:string};
 const idFor=(p:OrderPayload)=>p.admin_graphql_api_id||String(p.id||"");
 export async function recordPaid(shop:string,payload:OrderPayload){
   await reconcileOrder(shop,payload);
@@ -90,7 +97,7 @@ export async function cancelOrder(shop:string,payload:OrderPayload){
   });
 }
 export async function removeShopData(shop:string){
-  await db.$transaction([db.reelSale.deleteMany({where:{shop}}),db.reelOrder.deleteMany({where:{shop}}),db.reelEvent.deleteMany({where:{shop}}),db.reelPixel.deleteMany({where:{shop}}),db.reelUpload.deleteMany({where:{shop}}),db.reelSyncState.deleteMany({where:{shop}}),db.reelTikTok.deleteMany({where:{shop}}),db.reelOAuthState.deleteMany({where:{shop}}),db.reelPrivacyRequest.deleteMany({where:{shop}}),db.reelCampaign.deleteMany({where:{shop}}),db.reelIntake.deleteMany({where:{shop}}),db.reelSubmission.deleteMany({where:{shop}}),db.session.deleteMany({where:{shop}})]);
+  await db.$transaction([db.reelSale.deleteMany({where:{shop}}),db.reelOrder.deleteMany({where:{shop}}),db.reelEvent.deleteMany({where:{shop}}),db.reelPixel.deleteMany({where:{shop}}),db.reelUpload.deleteMany({where:{shop}}),db.reelSyncState.deleteMany({where:{shop}}),db.reelTikTok.deleteMany({where:{shop}}),db.reelOAuthState.deleteMany({where:{shop}}),db.reelPrivacyRequest.deleteMany({where:{shop}}),db.reelCampaign.deleteMany({where:{shop}}),db.reelIntake.deleteMany({where:{shop}}),db.reelSubmission.deleteMany({where:{shop}}),db.reelUsage.deleteMany({where:{shop}}),db.reelCreator.deleteMany({where:{shop}}),db.reelExperiment.deleteMany({where:{shop}}),db.session.deleteMany({where:{shop}})]);
 }
 export async function redactOrders(shop:string,ids:(string|number)[]){
   const hashes=ids.map(String).filter(id=>/^\d{1,30}$/.test(id)).map(id=>orderHash(shop,id));
@@ -109,7 +116,7 @@ export async function redactOrders(shop:string,ids:(string|number)[]){
 }
 export async function prune(){
   const before=new Date(Date.now()-90*dayMs);
-  await db.$transaction([db.reelEvent.deleteMany({where:{createdAt:{lt:before}}}),db.reelSale.deleteMany({where:{createdAt:{lt:before}}}),db.reelOrder.deleteMany({where:{createdAt:{lt:before}}}),db.reelUpload.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelOAuthState.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelPrivacyRequest.deleteMany({where:{resolvedAt:{lt:before}}}),db.reelIntake.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelSubmission.deleteMany({where:{createdAt:{lt:before},status:{in:["rejected","duplicate"]}}})]);
+  await db.$transaction([db.reelExperiment.deleteMany({where:{createdAt:{lt:before}}}),db.reelEvent.deleteMany({where:{createdAt:{lt:before}}}),db.reelSale.deleteMany({where:{createdAt:{lt:before}}}),db.reelOrder.deleteMany({where:{createdAt:{lt:before}}}),db.reelUpload.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelOAuthState.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelPrivacyRequest.deleteMany({where:{resolvedAt:{lt:before}}}),db.reelUsage.deleteMany({where:{month:{lt:new Date(Date.now()-180*dayMs).toISOString().slice(0,7)}}}),db.reelIntake.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelSubmission.deleteMany({where:{createdAt:{lt:before},status:{in:["rejected","duplicate","uploading"]}}})]);
 }
 export async function report(shop:string,days:number,offset=0){
   const until=new Date(Date.now()-offset*dayMs),since=new Date(until.getTime()-days*dayMs);
@@ -131,4 +138,17 @@ export async function report(shop:string,days:number,offset=0){
     return [...map.entries()].map(([id,metrics])=>({id,metrics})).sort((a,b)=>(b.metrics.add_to_cart||0)-(a.metrics.add_to_cart||0)||(b.metrics.open||0)-(a.metrics.open||0)).slice(0,50);
   };
   return {counts,orders:orders.length,sales:sales.map(s=>({currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0})),videos:summarize(byVideo,"video",videoSales.map(s=>s.video)),widgets:summarize(byWidget,"widget",widgetSales.map(s=>s.widget)),videoSales:videoSales.map(s=>({id:s.video,currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0})),widgetSales:widgetSales.map(s=>({id:s.widget,currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0})),productSales:productSales.map(s=>({id:s.productId||"",currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0}))};
+}
+
+export async function experimentReport(shop:string,days:number){
+  const createdAt={gte:new Date(Date.now()-days*dayMs)},where={shop,createdAt};
+  const [exposed,converted]=await Promise.all([
+    db.reelExperiment.groupBy({by:["widget","variant"],where,_count:{_all:true}}),
+    db.reelExperiment.groupBy({by:["widget","variant"],where:{...where,converted:true},_count:{_all:true}})
+  ]);
+  const widgets=[...new Set(exposed.map(r=>r.widget))];
+  return widgets.slice(0,100).map(widget=>{
+    const arm=(variant:string)=>({sessions:exposed.find(r=>r.widget===widget&&r.variant===variant)?._count._all||0,converted:converted.find(r=>r.widget===widget&&r.variant===variant)?._count._all||0});
+    const a=arm("a"),b=arm("b");return {widget,a,b,comparison:compareArms(a,b)};
+  });
 }

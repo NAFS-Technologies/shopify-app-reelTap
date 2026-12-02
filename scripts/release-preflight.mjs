@@ -1,5 +1,6 @@
 import {readFileSync,existsSync} from "node:fs";
 import {resolve} from "node:path";
+import {parsePlanLimits} from "../app/reeltap/quota.mjs";
 const required=["SHOPIFY_API_KEY","SHOPIFY_API_SECRET","SHOPIFY_APP_URL","DATABASE_URL","REELTAP_SYNC_SECRET"];
 const errors=[],warnings=[];
 const present=name=>Boolean(process.env[name]?.trim());
@@ -26,6 +27,16 @@ if(process.env.REELTAP_ENFORCE_SUBSCRIPTION==="true"||process.env.REELTAP_PRICIN
   if(process.env.REELTAP_PRICING_ENABLED!=="true")errors.push("Enable pricing before enforcing subscriptions");
   for(const name of ["REELTAP_APP_HANDLE","SHOPIFY_PARTNER_ORG_ID","SHOPIFY_APP_GID","SHOPIFY_PARTNER_API_ACCESS_TOKEN"])if(!present(name))errors.push(name+" is missing");
 }else warnings.push("Shopify App Pricing is disabled");
+if(present("REELTAP_PLAN_LIMITS_JSON")){
+  try{parsePlanLimits(process.env.REELTAP_PLAN_LIMITS_JSON);}catch{errors.push("REELTAP_PLAN_LIMITS_JSON is invalid");}
+  if(process.env.REELTAP_ENFORCE_SUBSCRIPTION!=="true")errors.push("Usage limits require subscription enforcement");
+}
+if(process.env.REELTAP_AI_ENABLED==="true"){
+  for(const name of ["OPENAI_API_KEY","REELTAP_PLAN_LIMITS_JSON"])if(!present(name))errors.push(name+" is required for AI assistance");
+  if(process.env.REELTAP_ENFORCE_SUBSCRIPTION!=="true")errors.push("AI assistance requires subscription enforcement");
+  if(!["REELTAP_VISION_MODEL","REELTAP_TRANSCRIPTION_MODEL","REELTAP_TIMESTAMP_MODEL"].some(present))errors.push("Choose at least one supported AI model");
+}
+if(process.env.REELTAP_SOCIAL_HEALTH_ENABLED==="true"&&!/^v\d+\.\d+$/.test(process.env.META_OEMBED_GRAPH_VERSION||process.env.META_GRAPH_VERSION||""))warnings.push("Instagram embed diagnostics remain unverified without a supported Meta Graph version");
 for(const warning of warnings)console.warn("WARN "+warning);
 for(const error of errors)console.error("BLOCK "+error);
 console.log(errors.length?errors.length+" configuration blockers. No secret values printed.":"Required runtime settings present. Live provider approvals, CI and acceptance tests still required.");
