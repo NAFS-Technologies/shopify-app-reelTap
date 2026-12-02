@@ -1,3 +1,4 @@
+import {retainedAmount} from "./order-snapshot.mjs";
 export const kinds = ["impression","open","play","complete","watch","product_click","add_to_cart","checkout_started"];
 export const validHandle = value => typeof value==="string" && /^(instagram|tiktok|shopify)-[0-9a-f]{32}$/.test(value);
 export const validWidget = value => typeof value==="string" && /^[a-zA-Z0-9_-]{1,120}$/.test(value);
@@ -25,16 +26,16 @@ export function taggedLines(order){
     const currency=line.price_set?.shop_money?.currency_code||order.currency;
     if(!/^[A-Z]{3}$/.test(currency))continue;
     const price=micros(line.price_set?.shop_money?.amount??line.price);
-    const quantity=line.quantity;
-    if(price===null||!Number.isSafeInteger(quantity)||quantity<1||quantity>10000)continue;
+    const original=line.quantity,quantity=line.current_quantity??original;
+    if(price===null||!Number.isSafeInteger(original)||original<1||original>10000||!Number.isSafeInteger(quantity)||quantity<1||quantity>original)continue;
     let discount=0n;
     if(Array.isArray(line.discount_allocations)&&line.discount_allocations.length){
       let valid=true;
       for(const d of line.discount_allocations){const a=micros(d.amount_set?.shop_money?.amount??d.amount);if(a===null){valid=false;break;}discount+=a;}
       if(!valid)continue;
     }else{const d=micros(line.total_discount??"0");if(d===null)continue;discount=d;}
-    const gross=price*BigInt(quantity), net=gross>discount?gross-discount:0n;
-    if(net>9000000000000000n)continue;
+    const net=retainedAmount(price,discount,original,quantity);
+    if(net===null||net>9000000000000000n)continue;
     const key=[video,widget,currency].join("|");
     const old=groups.get(key)||{video,widget,currency,amountMicros:0n,quantity:0};
     old.amountMicros+=net;old.quantity+=quantity;groups.set(key,old);

@@ -38,7 +38,7 @@ export default function Analytics(){
       </s-stack>
     </s-section>
     <s-section heading="Direct attributed merchandise">
-      <s-paragraph>Paid tagged line amounts less reported discounts, in shop currency. Cancelled orders excluded. Refunds, order edits, tax adjustments and indirect sales are not reconciled; this is not net revenue.</s-paragraph>
+      <s-paragraph>Estimated retained tagged merchandise, after reported discounts and quantity changes from order updates. Cancelled and fully refunded orders are excluded. Cash-only partial refunds, tax adjustments, missing webhook deliveries and assisted sales are not included; this is not net revenue.</s-paragraph>
       {data.sales.length?data.sales.map(s=><s-box key={s.currency} padding="base"><s-heading>{s.amount.toLocaleString(undefined,{style:"currency",currency:s.currency})}</s-heading><s-text>{s.quantity} tagged items</s-text></s-box>):<s-paragraph>No attributed paid orders recorded.</s-paragraph>}
     </s-section>
     <s-section heading="Top videos">

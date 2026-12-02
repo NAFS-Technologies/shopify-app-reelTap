@@ -1,7 +1,7 @@
-{% assign entries = metaobjects["$app:reeltap_video"].values %}
+{% assign entries = shop.metaobjects["$app:reeltap_video"].values %}
 {% assign curated_handle = block.settings.playlist_handle | strip | downcase %}
 {% if curated_handle != blank %}
-  {% assign curated = metaobjects["$app:reeltap_playlist"][curated_handle] %}
+  {% assign curated = shop.metaobjects["$app:reeltap_playlist"][curated_handle] %}
   {% assign entries = curated.videos.value %}
 {% endif %}
 {% assign playlist = block.settings.playlist | strip | downcase %}
@@ -112,7 +112,7 @@
   {% elsif request.design_mode %}
     <p>Add and publish videos in ReelTap to preview this widget.</p>
   {% else %}
-    <style>.rt-widget[data-rt-widget="{{ block.id }}"]{display:none}</style>
+    <style>.rt-widget[data-rt-widget="{{ block.id | escape }}"]{display:none}</style>
   {% endif %}
 </div>
 {% schema %}

@@ -1,0 +1,2 @@
+ALTER TABLE "ReelOrder" ADD COLUMN "redacted" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "ReelOrder" ADD COLUMN "sourceUpdatedAt" DATETIME;

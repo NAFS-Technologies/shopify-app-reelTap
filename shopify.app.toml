@@ -28,10 +28,17 @@ api_version = "2026-10"
   [[webhooks.subscriptions]]
   uri = "/webhooks/orders/paid"
   topics = ["orders/paid"]
+  include_fields = ["id","admin_graphql_api_id","test","cancelled_at","financial_status","currency","updated_at","line_items"]
 
   [[webhooks.subscriptions]]
   uri = "/webhooks/orders/cancelled"
   topics = ["orders/cancelled"]
+  include_fields = ["id","admin_graphql_api_id","test","currency","updated_at","line_items"]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders/updated"
+  topics = ["orders/updated"]
+  include_fields = ["id","admin_graphql_api_id","test","cancelled_at","financial_status","currency","updated_at","line_items"]
 
 [metaobjects.app.reeltap_video]
 name = "ReelTap video"

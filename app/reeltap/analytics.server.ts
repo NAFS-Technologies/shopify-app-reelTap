@@ -2,6 +2,7 @@ import {createHmac,randomBytes,timingSafeEqual} from "node:crypto";
 import db from "../db.server";
 import {gql,type Admin} from "./shopify-content.server";
 import {normalizeEvent,taggedLines} from "./analytics-core.mjs";
+import {snapshotDecision} from "./order-snapshot.mjs";
 const dayMs=86400000;
 const digest=(value:string)=>createHmac("sha256",process.env.SHOPIFY_API_SECRET||"").update(value).digest("hex");
 export const orderHash=(shop:string,id:string)=>digest(shop+":order:"+id.replace(/^gid:\/\/shopify\/Order\//,""));
@@ -44,24 +45,32 @@ export async function ingest(shop:string,key:string,data:unknown){
   await db.reelEvent.upsert({where:{id},create:{id,shop,video:event.video,widget:event.widget,kind:event.kind,amount:event.amount},update:{}});
   return 204;
 }
-type OrderPayload={id?:string|number;admin_graphql_api_id?:string;cancelled_at?:string|null;test?:boolean;financial_status?:string;line_items?:unknown;currency?:string};
+type OrderPayload={id?:string|number;admin_graphql_api_id?:string;cancelled_at?:string|null;test?:boolean;financial_status?:string;line_items?:unknown;currency?:string;updated_at?:string;created_at?:string};
+const idFor=(p:OrderPayload)=>p.admin_graphql_api_id||String(p.id||"");
 export async function recordPaid(shop:string,payload:OrderPayload){
-  const id=payload.admin_graphql_api_id||String(payload.id||"");
-  if(!id||payload.test||payload.cancelled_at||payload.financial_status!=="paid")return;
+  await reconcileOrder(shop,payload);
+}
+export async function reconcileOrder(shop:string,payload:OrderPayload){
+  const id=idFor(payload);
+  if(!id||payload.test||!Array.isArray(payload.line_items)||! /^[A-Z]{3}$/.test(payload.currency||""))return;
   if(!await db.session.findFirst({where:{shop,isOnline:false},select:{id:true}}))return;
   const lines=taggedLines(payload);
-  if(!lines.length)return;
   const hash=orderHash(shop,id);
   await db.$transaction(async tx=>{
-    const order=await tx.reelOrder.upsert({where:{id:hash},create:{id:hash,shop},update:{}});
-    if(order.cancelled)return;
-    if(await tx.reelSale.count({where:{orderId:hash}}))return;
+    const existing=await tx.reelOrder.findUnique({where:{id:hash}});
+    if(!existing&&!lines.length)return;
+    const decision=snapshotDecision(payload,existing);
+    if(decision==="ignore")return;
+    const sourceUpdatedAt=new Date(payload.updated_at!);
+    // The original attribution date must survive duplicate deliveries and order edits.
+    const createdAt=existing?.createdAt||new Date();
+    await tx.reelOrder.upsert({where:{id:hash},create:{id:hash,shop,sourceUpdatedAt,cancelled:decision==="cancel",createdAt},update:{sourceUpdatedAt,cancelled:decision==="cancel"}});
     await tx.reelSale.deleteMany({where:{orderId:hash}});
-    await tx.reelSale.createMany({data:lines.map(line=>({...line,shop,orderId:hash}))});
+    if(decision==="replace"&&lines.length)await tx.reelSale.createMany({data:lines.map(line=>({...line,shop,orderId:hash,createdAt}))});
   });
 }
 export async function cancelOrder(shop:string,payload:OrderPayload){
-  const id=payload.admin_graphql_api_id||String(payload.id||"");if(!id||payload.test)return;
+  const id=idFor(payload);if(!id||payload.test)return;
   const hash=orderHash(shop,id);
   if(!taggedLines(payload).length&&!await db.reelOrder.findUnique({where:{id:hash}}))return;
   if(!await db.session.findFirst({where:{shop,isOnline:false},select:{id:true}}))return;
@@ -75,7 +84,10 @@ export async function removeShopData(shop:string){
 }
 export async function redactOrders(shop:string,ids:(string|number)[]){
   const hashes=ids.map(id=>orderHash(shop,String(id)));
-  await db.$transaction([db.reelSale.deleteMany({where:{shop,orderId:{in:hashes}}}),db.reelOrder.deleteMany({where:{shop,id:{in:hashes}}})]);
+  await db.$transaction(async tx=>{
+    await tx.reelSale.deleteMany({where:{shop,orderId:{in:hashes}}});
+    for(const id of new Set(hashes))await tx.reelOrder.upsert({where:{id},create:{id,shop,redacted:true},update:{redacted:true}});
+  });
 }
 export async function prune(){
   const before=new Date(Date.now()-90*dayMs);
