@@ -6,8 +6,12 @@ type Page={nodes:Media[];pageInfo:{hasNextPage:boolean;endCursor:string|null}};
 export async function mediaByIds(admin:Admin,ids:string[],withSource=false){
   const unique=[...new Set(ids.filter(id=>/^gid:\/\/shopify\/(Video|MediaImage)\/\d+$/.test(id)))];
   if(!unique.length)return new Map<string,Media>();
-  const response=await gql<{nodes:(Media|null)[]}>(admin,"query ReelTapMedia($ids:[ID!]!){nodes(ids:$ids){id __typename ... on Video{fileStatus preview{image{url}} "+(withSource?"sources{url mimeType} duration":"")+"} ... on MediaImage{fileStatus image{url}}}}",{ids:unique});
-  return new Map(response.nodes.flatMap(x=>x?[[x.id,x] as const]:[]));
+  const result=new Map<string,Media>();
+  for(let i=0;i<unique.length;i+=100){
+  const response=await gql<{nodes:(Media|null)[]}>(admin,"query ReelTapMedia($ids:[ID!]!){nodes(ids:$ids){id __typename ... on Video{fileStatus preview{image{url}} "+(withSource?"sources{url mimeType} duration":"")+"} ... on MediaImage{fileStatus image{url}}}}",{ids:unique.slice(i,i+100)});
+  for(const node of response.nodes)if(node)result.set(node.id,node);
+  }
+  return result;
 }
 export async function browseVideos(admin:Admin,params:URLSearchParams){
   const q=searchValue(params.get("q")),status=["published","draft"].includes(params.get("status")||"")?params.get("status")!:"all",platform=["instagram","tiktok","shopify"].includes(params.get("platform")||"")?params.get("platform")!:"all";

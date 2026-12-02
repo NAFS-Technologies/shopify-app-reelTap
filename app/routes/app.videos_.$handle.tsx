@@ -55,7 +55,7 @@ function VideoEditor({video,images,names,preview,ai}:{video:Video;images:Awaited
     }catch{setPickerError("Unable to open the product picker. Try again.");}
   }
   return <><s-section heading="Video details">
-    {createElement("ui-save-bar",{id:"reeltap-editor"},createElement("button",{variant:"primary",disabled:busy,onClick:save},"Save"),createElement("button",{disabled:busy,onClick:discard},"Discard"))}
+    {createElement("ui-save-bar",{id:"reeltap-editor"},createElement("button",{variant:"primary",disabled:busy,onClick:save} as {variant:string;disabled:boolean;onClick:()=>void},"Save"),createElement("button",{disabled:busy,onClick:discard},"Discard"))}
     <div className="rt-editor-columns"><div>
     <s-stack direction="block" gap="base">
       <s-stack direction="inline" gap="base"><s-badge>{video.platform}</s-badge><s-badge>{video.published?"Published":"Draft"}</s-badge>{video.permalink&&<s-link href={video.permalink} target="_blank">View original</s-link>}</s-stack>
