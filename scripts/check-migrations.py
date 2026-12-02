@@ -18,4 +18,5 @@ with sqlite3.connect(":memory:") as db:
     assert {"healthCursor","indexCursor","indexUntil","indexWatermark","indexLease"} <= {row[1] for row in db.execute("PRAGMA table_info(ReelSyncState)")}
     assert {"allowUploads","uploadCount"} <= {row[1] for row in db.execute("PRAGMA table_info(ReelIntake)")}
     assert {"intakeId","uploadTicket","fileId","cleanupAt"} <= {row[1] for row in db.execute("PRAGMA table_info(ReelSubmission)")}
+    assert "kind" in {row[1] for row in db.execute("PRAGMA table_info(ReelUpload)")}
     print("PASS integrity_check and required tables/columns")
