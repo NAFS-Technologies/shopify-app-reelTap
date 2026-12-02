@@ -42,7 +42,32 @@
     const tracking=root.dataset.rtTracking==="true";let widget=root.dataset.rtWidget;
     let strings={};try{strings=JSON.parse(root.dataset.rtStrings||"{}");}catch{}
     const t=(key,fallback)=>typeof strings[key]==="string"?strings[key]:fallback;
-    if(root.dataset.rtExperiment==="true"&&tracking&&permission("attribution")&&widget){let variant;const storageKey="reeltap:experiment:"+widget;try{variant=sessionStorage.getItem(storageKey);}catch{}if(!["a","b"].includes(variant)){variant=Math.random()<.5?"a":"b";try{sessionStorage.setItem(storageKey,variant);}catch{}}widget=widget.slice(0,117)+"-"+variant;root.querySelectorAll("[data-rt-card-cta]").forEach(el=>{el.textContent=variant==="a"?t("shop_now","Shop now"):t("watch_shop","Watch & Shop");});}
+    const baseWidget=widget;
+    const experimentKey="reeltap:experiment:v2:"+baseWidget;
+    let experiment=null,exposed=false,converted=false;
+    function assignExperiment(){
+      if(experiment||root.dataset.rtExperiment!=="true"||!tracking||!permission("attribution")||!baseWidget||!globalThis.crypto?.randomUUID)return;
+      try{
+        let value;try{value=JSON.parse(sessionStorage.getItem(experimentKey)||"null");}catch{value=null;}
+        if(!value||!["a","b"].includes(value.variant)||typeof value.id!=="string"||! /^[a-f0-9-]{36}$/.test(value.id)){
+          value={variant:crypto.getRandomValues(new Uint8Array(1))[0]<128?"a":"b",id:crypto.randomUUID()};
+          sessionStorage.setItem(experimentKey,JSON.stringify(value));
+        }
+        experiment=value;widget=baseWidget.slice(0,117)+"-"+value.variant;
+        root.querySelectorAll("[data-rt-card-cta]").forEach(el=>{el.textContent=value.variant==="a"?t("shop_now","Shop now"):t("watch_shop","Watch & Shop");});
+      }catch{/* Skip measurement without storage. */}
+    }
+    function emitExperiment(kind,video=slides[index]?.dataset.rtVideo){
+      if(!experiment||!tracking||!permission("attribution")||!video)return;
+      if((kind==="experiment_exposure"&&exposed)||(kind==="experiment_cart"&&converted))return;
+      if(kind==="experiment_exposure")exposed=true;else converted=true;
+      try{Promise.resolve(window.Shopify?.analytics?.publish("reeltap:interaction",{kind,video,widget,amount:1,experimentId:"exp:"+experiment.id})).catch(()=>{});}catch{}
+    }
+    assignExperiment();
+    const consentExperiment=()=>{if(permission("attribution")){assignExperiment();return;}if(experiment){experiment=null;widget=baseWidget;exposed=false;converted=false;try{sessionStorage.removeItem(experimentKey);}catch{}root.querySelectorAll("[data-rt-card-cta]").forEach(el=>{el.textContent=t("shop_now","Shop now");});}};
+    document.addEventListener("visitorConsentCollected",consentExperiment);
+    root.addEventListener("reeltap:dispose",()=>document.removeEventListener("visitorConsentCollected",consentExperiment),{once:true});
+
     if(tracking||root.querySelector("[data-rt-social-cover]"))loadPrivacy();
     const showSocialCovers=()=>{if(!permission("attribution"))return;root.querySelectorAll("[data-rt-social-cover]").forEach(el=>{if(el.firstChild)return;const src=el.dataset.rtSocialCover;if(!src)return;const img=document.createElement("img");img.src=src;img.alt="";img.loading="lazy";img.referrerPolicy="no-referrer";el.append(img);});};
     showSocialCovers();
@@ -52,7 +77,7 @@
       try { if(tracking&&permission("analytics")&&widget&&video)Promise.resolve(window.Shopify?.analytics?.publish("reeltap:interaction",{kind,video,widget,amount})).catch(()=>{}); } catch { /* non-blocking */ }
     };
     if("IntersectionObserver" in window){
-      const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){emit("impression",entry.target.dataset.rtVideo);observer.unobserve(entry.target);}}},{threshold:.5});
+      const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){emit("impression",entry.target.dataset.rtVideo);emitExperiment("experiment_exposure",entry.target.dataset.rtVideo);observer.unobserve(entry.target);}}},{threshold:.5});
       root.querySelectorAll("[data-rt-open]").forEach(card=>observer.observe(card));
       root.addEventListener("reeltap:dispose",()=>observer.disconnect(),{once:true});
     }
@@ -60,7 +85,7 @@
     const clear = () => {releasePrefetch();const current=content.querySelector("video"),key=slides[index]?.dataset.rtVideo;if(current&&key){resumePositions.set(key,current.ended?0:current.currentTime);if(resumePositions.size>100)resumePositions.delete(resumePositions.keys().next().value);}if(progress)progress.value=0;disposeProvider();disposeProvider=()=>{};flushWatch(); flushWatch=()=>{}; content.querySelectorAll("video").forEach(v => v.pause()); content.replaceChildren(); };
     function show(i) {
       if (i < 0 || i >= slides.length) return;
-      stopPreview();clear(); index = i; status.textContent = ""; emit("open");
+      stopPreview();clear(); index = i; status.textContent = ""; emit("open");emitExperiment("experiment_exposure");
       content.append(slides[i].content.cloneNode(true));
       dialog.querySelector("[data-rt-position]").textContent = (i + 1) + " / " + slides.length;
       prev.disabled = i === 0; next.disabled = i === slides.length - 1;
@@ -88,7 +113,7 @@
         video.addEventListener("seeking",()=>{last=video.currentTime;});
         video.addEventListener("timeupdate",()=>{const diff=video.currentTime-last;if(!video.paused&&diff>0&&diff<2)seconds+=diff;last=video.currentTime;if(!completed&&video.duration>0&&video.currentTime>=video.duration*.95){emit("complete",videoId);completed=true;}if(seconds>=30){emit("watch",videoId,Math.floor(seconds));seconds=0;}});
         flushWatch=()=>{if(seconds>=1)emit("watch",videoId,Math.min(300,Math.floor(seconds)));seconds=0;};
-        video.addEventListener("ended",()=>{if((root.dataset.rtLayout==="feed"||root.dataset.rtNext==="true")&&!reduced()&&index===i)show(i+1);});
+        video.addEventListener("ended",()=>{if(!mini&&(root.dataset.rtLayout==="feed"||root.dataset.rtNext==="true")&&!reduced()&&index===i)show(i+1);});
         if(!reduced()&&root.dataset.rtAutoplay!=="false"){video.muted=mutedPreference;video.playsInline=true;video.play().catch(()=>{video.muted=true;video.play().catch(()=>{});});}
       }
     }
@@ -143,7 +168,7 @@
     dialog.addEventListener("close", () => { if(dialog.open)return; clear();setMini(false); if (activeDialog === dialog) { document.documentElement.style.overflow = savedOverflow; activeDialog = null; } if (!activeDialog&&trigger?.isConnected) trigger.focus(); });
     dialog.addEventListener("keydown", event => {
       if(mini&&event.key==="Escape"){event.preventDefault();dialog.close();return;}
-      if (event.target.matches("input,select,textarea,video,iframe")) return;
+      if (mini||event.target.matches("input,select,textarea,video,iframe")) return;
       if (event.key === "ArrowLeft" || event.key === "ArrowUp") { event.preventDefault(); show(index + (event.key==="ArrowLeft"&&root.dir==="rtl"?1:-1)); }
       if (event.key === "ArrowRight" || event.key === "ArrowDown") { event.preventDefault(); show(index + (event.key==="ArrowRight"&&root.dir==="rtl"?-1:1)); }
     });
@@ -174,7 +199,7 @@
         if(cart&&bag?.open)renderBag(cart);
         document.dispatchEvent(new CustomEvent("reeltap:cart-updated",{detail:{cart,sections:added?.sections||{}}}));
         document.dispatchEvent(new CustomEvent("cart:refresh",{bubbles:true,detail:{cart,source:"reeltap"}}));
-        emit("add_to_cart",videoId,items.length);
+        emit("add_to_cart",videoId,items.length);emitExperiment("experiment_cart",videoId);
         status.textContent = t("added","Added to cart. Continue watching or view your cart.");
       } catch { status.textContent = t("add_failed","Could not add to cart. Check availability or try again."); }
       finally { button.disabled = false; adding=false; }

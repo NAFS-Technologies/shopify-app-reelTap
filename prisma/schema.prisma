@@ -184,3 +184,14 @@ model ReelCreator {
   updatedAt DateTime @updatedAt
   @@id([shop,name])
 }
+
+model ReelExperiment {
+  id String @id
+  shop String
+  widget String
+  variant String
+  converted Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@index([shop,createdAt])
+  @@index([createdAt])
+}

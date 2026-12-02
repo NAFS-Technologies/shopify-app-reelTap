@@ -1,6 +1,6 @@
 import {refundLineAmounts,adjustMerchandise,refundLineKey} from "./refunds.mjs";
 import {retainedAmount} from "./order-snapshot.mjs";
-export const kinds = ["impression","open","play","complete","watch","product_click","add_to_cart","checkout_started"];
+export const kinds = ["impression","open","play","complete","watch","product_click","add_to_cart","checkout_started","experiment_exposure","experiment_cart"];
 export const validHandle = value => typeof value==="string" && /^(instagram|tiktok|shopify)-[0-9a-f]{32}$/.test(value);
 export const validWidget = value => typeof value==="string" && /^[a-zA-Z0-9_-]{1,120}$/.test(value);
 export function normalizeEvent(data){

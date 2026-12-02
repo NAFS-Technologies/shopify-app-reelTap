@@ -4,7 +4,7 @@ register(({analytics,settings})=>{
   analytics.subscribe("reeltap:interaction",event=>{
     const d=event.customData;
     if(!d)return;
-    send({id:event.id,kind:d.kind,video:d.video,widget:d.widget,amount:d.amount});
+    send({id:["experiment_exposure","experiment_cart"].includes(d.kind)?d.experimentId:event.id,kind:d.kind,video:d.video,widget:d.widget,amount:d.amount});
   });
   analytics.subscribe("checkout_started",event=>{
     const lines=event.data.checkout.lineItems||[],seen=new Set();

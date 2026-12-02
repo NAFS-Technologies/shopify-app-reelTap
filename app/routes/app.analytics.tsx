@@ -3,14 +3,14 @@ import {requireActivePlan} from "../reeltap/pricing.server";
 import type {ActionFunctionArgs,LoaderFunctionArgs} from "react-router";
 import {useFetcher,useLoaderData} from "react-router";
 import {authenticate} from "../shopify.server";
-import {report,pixelStatus,enablePixel,disablePixel} from "../reeltap/analytics.server";
+import {report,pixelStatus,enablePixel,disablePixel,experimentReport} from "../reeltap/analytics.server";
 import {listVideos,videoView,productNames} from "../reeltap/shopify-content.server";
 export async function loader({request}:LoaderFunctionArgs){
   const {admin,session}=await authenticate.admin(request);
   const raw=Number(new URL(request.url).searchParams.get("days")),days=[7,30,90].includes(raw)?raw:30;
   const [data,prior,pixel,library]=await Promise.all([report(session.shop,days),days<=30?report(session.shop,days,days):Promise.resolve(null),pixelStatus(admin,session.shop),listVideos(admin,null,100)]);
   const ids=[...new Set(data.productSales.map(p=>p.id).filter(Boolean))].slice(0,100);
-  return {data,prior,pixel,days,productTitles:await productNames(admin,ids),names:Object.fromEntries(library.nodes.map(v=>{const video=videoView(v);return [video.handle,video.title];}))};
+  return {data,prior,pixel,days,experiments:await experimentReport(session.shop,days),productTitles:await productNames(admin,ids),names:Object.fromEntries(library.nodes.map(v=>{const video=videoView(v);return [video.handle,video.title];}))};
 }
 export async function action({request}:ActionFunctionArgs){
   const {admin,session}=await authenticate.admin(request);
@@ -23,7 +23,7 @@ export async function action({request}:ActionFunctionArgs){
   }catch(e){return {error:true,message:e instanceof Error?e.message:"Settings update failed."};}
 }
 export default function Analytics(){
-  const {data,prior,pixel,days,names,productTitles}=useLoaderData<typeof loader>(),f=useFetcher<typeof action>(),c=data.counts;
+  const {data,prior,pixel,days,names,productTitles,experiments}=useLoaderData<typeof loader>(),f=useFetcher<typeof action>(),c=data.counts;
   const format=(rows:{id:string;currency:string;amount:number}[],id:string)=>rows.filter(r=>r.id===id).map(r=>r.amount.toLocaleString(undefined,{style:"currency",currency:r.currency})).join(" · ")||"—";
   const exportCSV=()=>{const rows=[["Video","Title","Impressions","Opens","Plays","Items added","Paid merchandise"],...data.videos.map(v=>[v.id,names[v.id]||v.id,v.metrics.impression||0,v.metrics.open||0,v.metrics.play||0,v.metrics.add_to_cart||0,format(data.videoSales,v.id)])];const url=URL.createObjectURL(new Blob([csvRows(rows)],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="reeltap-video-performance-"+days+"-days.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
   const change=prior?percentChange(c.open||0,prior.counts.open||0):null;
@@ -53,6 +53,8 @@ export default function Analytics(){
       <s-table><s-table-header-row><s-table-header>Video</s-table-header><s-table-header>Opens</s-table-header><s-table-header>Plays</s-table-header><s-table-header>Items added</s-table-header><s-table-header>Paid merchandise</s-table-header></s-table-header-row><s-table-body>{data.videos.map(v=><s-table-row key={v.id}><s-table-cell>{names[v.id]||v.id}</s-table-cell><s-table-cell>{v.metrics.open||0}</s-table-cell><s-table-cell>{v.metrics.play||0}</s-table-cell><s-table-cell>{v.metrics.add_to_cart||0}</s-table-cell><s-table-cell>{format(data.videoSales,v.id)}</s-table-cell></s-table-row>)}</s-table-body></s-table>
     </s-section>
     <s-section heading="Product performance"><s-paragraph>Product-level attribution is available for new or reconciled paid orders with Shopify product IDs. Older records may only have video-level attribution.</s-paragraph>{data.productSales.length?<s-table><s-table-header-row><s-table-header>Product</s-table-header><s-table-header>Items</s-table-header><s-table-header>Paid merchandise</s-table-header></s-table-header-row><s-table-body>{data.productSales.slice(0,100).map(p=><s-table-row key={p.id+p.currency}><s-table-cell>{productTitles[p.id]||p.id}</s-table-cell><s-table-cell>{p.quantity}</s-table-cell><s-table-cell>{p.amount.toLocaleString(undefined,{style:"currency",currency:p.currency})}</s-table-cell></s-table-row>)}</s-table-body></s-table>:<s-paragraph>No product-level attribution yet.</s-paragraph>}</s-section>
+    <s-section heading="CTA experiments"><s-paragraph>One observation per consented browser-tab session and widget; success means at least one successful ReelTap cart addition. The interval is exploratory, not a purchase-lift guarantee or an automatic winner. Repeated sessions, consent changes and incomplete events can bias results.</s-paragraph>
+      {experiments.length?experiments.map(r=><s-box key={r.widget} padding="base" borderWidth="base"><s-stack gap="small"><s-heading>{r.widget}</s-heading><s-text>A (Shop now): {r.a.converted}/{r.a.sessions} sessions · B (Watch &amp; Shop): {r.b.converted}/{r.b.sessions} sessions</s-text>{r.comparison?<><s-text>Estimated B−A: {(r.comparison.difference*100).toFixed(2)} percentage points · 95% score interval {(r.comparison.low*100).toFixed(2)} to {(r.comparison.high*100).toFixed(2)} pp</s-text><s-badge tone={r.comparison.inconclusive?"warning":"info"}>{r.comparison.imbalance?"Assignment imbalance — investigate":r.comparison.inconclusive?"Inconclusive":"Directional difference — review"}</s-badge></>:<s-text>Insufficient observations.</s-text>}</s-stack></s-box>):<s-paragraph>No eligible experiment sessions yet.</s-paragraph>}</s-section>
     <s-section heading="Widget performance"><s-paragraph>Experimental placements use -a (Shop now) and -b (Watch &amp; Shop) suffixes. Compare measured impressions and cart events; the app does not declare statistical winners.</s-paragraph>
       <s-table><s-table-header-row><s-table-header>Placement</s-table-header><s-table-header>Impressions</s-table-header><s-table-header>Opens</s-table-header><s-table-header>Items added</s-table-header></s-table-header-row><s-table-body>{data.widgets.map(w=><s-table-row key={w.id}><s-table-cell>{w.id}</s-table-cell><s-table-cell>{w.metrics.impression||0}</s-table-cell><s-table-cell>{w.metrics.open||0}</s-table-cell><s-table-cell>{w.metrics.add_to_cart||0}</s-table-cell><s-table-cell>{format(data.widgetSales,w.id)}</s-table-cell></s-table-row>)}</s-table-body></s-table>
     </s-section>
