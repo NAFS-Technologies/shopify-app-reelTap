@@ -127,3 +127,38 @@ export async function syncInstagram(admin:Admin,raw:string){
   }
   return {added,skipped};
 }
+
+const PLAYLIST = "$app:reeltap_playlist";
+export const listPlaylists = (admin:Admin,after:string|null=null) => list(admin,PLAYLIST,after);
+export async function getVideo(admin:Admin,handle:string){
+  const entry=await find(admin,VIDEO,handle);
+  return entry?videoView(entry):null;
+}
+export function playlistView(entry:Entry){
+  let videos:string[]=[];
+  try{const v:unknown=JSON.parse(getField(entry,"videos")||"[]");if(Array.isArray(v))videos=v.filter((id):id is string=>typeof id==="string");}catch{/* empty invalid list */}
+  return {id:entry.id,handle:entry.handle,title:getField(entry,"title"),videos};
+}
+export async function getPlaylist(admin:Admin,handle:string){
+  const entry=await find(admin,PLAYLIST,handle);
+  return entry?playlistView(entry):null;
+}
+export async function savePlaylist(admin:Admin,handle:string,title:string,videos:string[],isNew:boolean){
+  handle=handle.trim().toLowerCase();title=title.trim();
+  if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(handle)||handle.length>64)throw new Error("Use a handle of up to 64 lowercase letters, numbers and hyphens.");
+  if(!title||title.length>120||/[\r\n]/.test(title))throw new Error("Enter a playlist title.");
+  if(videos.length>25||videos.some(id=>!/^gid:\/\/shopify\/Metaobject\/\d+$/.test(id)))throw new Error("Select up to 25 videos.");
+  const existing=await find(admin,PLAYLIST,handle);
+  if(isNew&&existing)throw new Error("That playlist handle is already in use.");
+  if(!isNew&&!existing)throw new Error("Playlist not found.");
+  const values={title,videos:JSON.stringify([...new Set(videos)])};
+  if(!existing)return create(admin,PLAYLIST,handle,values,false);
+  const data=await gql<{metaobjectUpdate:Mutation}>(admin,"mutation ReelTapPlaylistUpdate($id:ID!,$input:MetaobjectUpdateInput!){metaobjectUpdate(id:$id,metaobject:$input){metaobject{id} userErrors{message}}}",{id:existing.id,input:{fields:asFields(values)}});
+  return check(data.metaobjectUpdate);
+}
+export async function deletePlaylist(admin:Admin,handle:string){
+  const entry=await find(admin,PLAYLIST,handle);
+  if(!entry)return;
+  const data=await gql<{metaobjectDelete:{userErrors:{message:string}[]}}>(admin,"mutation ReelTapPlaylistDelete($id:ID!){metaobjectDelete(id:$id){userErrors{message}}}",{id:entry.id});
+  if(data.metaobjectDelete.userErrors.length)throw new Error("Could not remove playlist.");
+}

@@ -5,10 +5,10 @@ export default function Widgets(){
         <s-list-item>Publish at least one tagged video in Video library.</s-list-item>
         <s-list-item>Open Online Store → Themes → Customize.</s-list-item>
         <s-list-item>Add the ReelTap Watch &amp; Shop app block to a supported section.</s-list-item>
-        <s-list-item>Choose carousel, gallery or stories; optionally enter the matching playlist name.</s-list-item>
+        <s-list-item>Choose carousel, gallery, stories, floating or banner. Enter a curated playlist handle or collection label, or show videos tagged to the current product.</s-list-item>
         <s-list-item>Preview mobile and desktop, then save your theme.</s-list-item>
       </s-ordered-list>
-      <s-link href="/app/videos">Manage videos and playlists</s-link>
+      <s-link href="/app/playlists">Manage curated playlists</s-link>
     </s-section>
     <s-section heading="Playback"><s-paragraph>Shopify-hosted content uses the native player. Social embeds load only after the shopper chooses to load the provider. Product links and cart actions remain available inside the player.</s-paragraph></s-section>
   </s-page>;

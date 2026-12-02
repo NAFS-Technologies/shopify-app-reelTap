@@ -48,7 +48,6 @@
         target.replaceWith(iframe); iframe.focus();
       }
     });
-    dialog.addEventListener("click", event => { if (event.target === dialog && !event.target.closest(".rt-content")) { /* native escape and explicit close remain available */ } });
     dialog.addEventListener("close", () => { clear(); if (activeDialog === dialog) { document.documentElement.style.overflow = originalOverflow; activeDialog = null; } if (trigger?.isConnected) trigger.focus(); });
     dialog.addEventListener("keydown", event => {
       if (event.target.matches("input,select,textarea,video,iframe")) return;

@@ -70,3 +70,18 @@ display_name_field = "username"
 name = "Instagram username"
 type = "single_line_text_field"
 required = true
+
+[metaobjects.app.reeltap_playlist]
+name = "ReelTap playlist"
+access.admin = "merchant_read"
+access.storefront = "public_read"
+display_name_field = "title"
+
+[metaobjects.app.reeltap_playlist.fields.title]
+name = "Title"
+type = "single_line_text_field"
+required = true
+
+[metaobjects.app.reeltap_playlist.fields.videos]
+name = "Ordered videos"
+type = "list.metaobject_reference<$app:reeltap_video>"

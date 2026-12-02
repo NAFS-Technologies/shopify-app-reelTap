@@ -11,11 +11,11 @@ export default function Overview(){
   const {videos,more}=useLoaderData<typeof loader>();
   const published=videos.filter(v=>v.published).length;
   return <s-page heading="ReelTap">
-    <s-link slot="primary-action" href="/app/videos">Manage videos</s-link>
+    <s-button slot="primary-action" variant="primary" href="/app/import">Add videos</s-button>
     <s-section heading="Watch. Tap. Shop.">
       <s-paragraph>Turn your videos into a shopping experience without a separate video hosting service.</s-paragraph>
       <s-stack direction="inline" gap="base">
-        <s-button href="/app/videos" variant="primary">Add videos</s-button>
+        <s-button href="/app/videos" variant="primary">Manage videos</s-button>
         <s-button href="/app/additional">Set up storefront</s-button>
       </s-stack>
     </s-section>
