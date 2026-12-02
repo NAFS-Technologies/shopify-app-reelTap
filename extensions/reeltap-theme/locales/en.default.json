@@ -40,6 +40,11 @@
     "playback_error": "Video unavailable. Try another video.",
     "social_error": "Could not play this video. Use the original video link.",
     "preview_empty": "Add and publish videos in ReelTap to preview this widget.",
-    "and_up": "and up"
+    "and_up": "and up",
+    "minimize": "Minimize player",
+    "restore": "Restore player",
+    "pages": "Video pages",
+    "previous_page": "Previous page",
+    "next_page": "Next page"
   }
 }

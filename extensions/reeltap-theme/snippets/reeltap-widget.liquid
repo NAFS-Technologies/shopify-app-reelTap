@@ -1,0 +1,120 @@
+{% assign count = 0 %}
+<div class="rt-widget rt-{{ rt_layout }}" data-reeltap data-rt-section="{{ section.id | escape }}" data-rt-prefetch="{% if preset.prefetch %}true{% else %}false{% endif %}" data-rt-mini="{% if preset.miniplayer %}true{% else %}false{% endif %}" {% if rtl_languages contains language %}dir="rtl"{% endif %} data-rt-strings="{{ rt_strings | escape }}" data-rt-experiment="{% if preset.experiment and rt_cta %}true{% else %}false{% endif %}" data-rt-tracking="{% if app.metafields.reeltap.tracking_enabled.value == true %}true{% else %}false{% endif %}" data-rt-layout="{{ rt_layout | escape }}" data-rt-autoplay="{{ rt_autoplay }}" data-rt-previews="{{ rt_previews }}" data-rt-next="{{ rt_next }}" data-rt-widget="{{ block.id | escape }}" style="--rt-radius: {{ rt_radius }}px; --rt-mobile: {{ rt_mobile }}; --rt-desktop: {{ rt_desktop }}; --rt-bottom: {{ block.settings.floating_bottom }}px;{% if preset != blank %} --rt-gap: {{ preset.gap }}px; --rt-padding: {{ preset.padding }}px; --rt-width: {{ preset.maxWidth }}px; --rt-ratio: {{ preset.ratio }}; --rt-accent: {{ preset.accent }}; --rt-accent-text: {{ preset.accentText }}; --rt-bg: {{ preset.background }}; --rt-text: {{ preset.text }};{% endif %}" {{ block.shopify_attributes }}>
+  <h2>{{ rt_heading | escape }}</h2>
+  <div class="rt-track">
+    {% for entry in entries limit: 50 %}
+      {% if entry == blank %}{% continue %}{% endif %}
+      {% assign entry_playlist = entry.playlist.value | strip | downcase %}
+      {% if curated_handle == blank and playlist != blank and entry_playlist != playlist %}{% continue %}{% endif %}
+      {% if block.settings.current_product_only %}
+        {% if product == blank %}{% continue %}{% endif %}
+        {% assign matching = false %}
+        {% for tagged in entry.products.value %}
+          {% if tagged.id == product.id %}{% assign matching = true %}{% break %}{% endif %}
+        {% endfor %}
+        {% unless matching %}{% continue %}{% endunless %}
+      {% endif %}
+      {% if block.settings.in_stock_only %}
+        {% assign has_stock = false %}
+        {% for tagged in entry.products.value %}
+          {% if tagged.available %}{% assign has_stock = true %}{% break %}{% endif %}
+        {% endfor %}
+        {% unless has_stock %}{% continue %}{% endunless %}
+      {% endif %}
+      {% if count >= rt_limit %}{% break %}{% endif %}
+      {% assign count = count | plus: 1 %}
+      {% assign media = entry.video_file.value %}
+      {% assign cover = entry.thumbnail.value | first %}
+      {% assign cover_deadline = entry.cover_expires.value | date: "%s" | plus: 0 %}
+      {% assign now_seconds = "now" | date: "%s" | plus: 0 %}
+      <button type="button" class="rt-card" data-rt-open="{{ count | minus: 1 }}" data-rt-video="{{ entry.system.handle | escape }}" aria-label="{{ 'reeltap.watch' | t | escape }} {{ entry.title.value | escape }}">
+        <span class="rt-poster">
+          {% if cover.preview_image != blank %}
+            {{ cover.preview_image | image_url: width: 480 | image_tag: loading: 'lazy', widths: '160,240,360,480', alt: '' }}
+          {% elsif media.preview_image != blank %}
+            {{ media.preview_image | image_url: width: 480 | image_tag: loading: 'lazy', widths: '160,240,360,480', alt: '' }}
+          {% elsif entry.social_cover.value != blank and cover_deadline > now_seconds %}
+            <span class="rt-provider">{{ entry.platform.value | capitalize | escape }}</span><span data-rt-social-cover="{{ entry.social_cover.value | escape }}"></span>
+          {% else %}
+            <span class="rt-provider">{{ entry.platform.value | capitalize | escape }}</span>
+          {% endif %}
+          {% if rt_previews and media != blank %}{% for source in media.sources %}{% if source.mime_type == "video/mp4" %}<span data-rt-preview="{{ source.url | escape }}"></span>{% break %}{% endif %}{% endfor %}{% endif %}
+          <span class="rt-play" aria-hidden="true">▶</span>
+          {% if rt_cta %}<span class="rt-card-cta" data-rt-card-cta>{{ 'reeltap.shop_now' | t | escape }}</span>{% endif %}
+        </span>
+        {% if rt_titles %}<span class="rt-card-title">{{ entry.title.value | escape }}</span>{% endif %}
+      </button>
+      <template data-rt-slide data-rt-video="{{ entry.system.handle | escape }}">
+        <div class="rt-media" data-rt-timing="{{ entry.timing.value | json | escape }}" data-rt-captions="{{ entry.captions.value | json | escape }}">
+          {% if entry.platform.value == 'shopify' and media != blank %}
+            {{ media | video_tag: controls: true, autoplay: false, muted: true, loop: false, playsinline: true, preload: 'none', image_size: '720x' }}
+          {% elsif entry.platform.value == 'instagram' or entry.platform.value == 'tiktok' %}
+            <div class="rt-social" data-rt-platform="{{ entry.platform.value | escape }}" data-rt-id="{{ entry.external_id.value | escape }}">
+              <p>{{ 'reeltap.provider_notice' | t | escape }}</p>
+              <button type="button" data-rt-load>{{ 'reeltap.load_video' | t | escape }}</button>
+              <a href="{{ entry.permalink.value | escape }}" target="_blank" rel="noopener noreferrer">{{ 'reeltap.original' | t | escape }}</a>
+            </div>
+          {% else %}
+            <p>{{ 'reeltap.unavailable' | t | escape }}</p>
+          {% endif %}
+        </div>
+        <div class="rt-products">
+          <h3>{{ entry.title.value | escape }}</h3>
+          {% for tagged in entry.products.value limit: 10 %}
+            {% if tagged == blank %}{% continue %}{% endif %}
+            <div class="rt-product" data-rt-product="gid://shopify/Product/{{ tagged.id }}">
+              <a href="{{ tagged.url }}" data-rt-product-link>
+                {% if tagged.featured_image %}
+                  {{ tagged.featured_image | image_url: width: 160 | image_tag: loading: 'lazy', alt: '' }}
+                {% endif %}
+                <span>{{ tagged.title | escape }}<small>{{ tagged.price | money }}{% if tagged.price_varies %} {{ 'reeltap.and_up' | t | escape }}{% endif %}</small></span>
+              </a>
+              <details class="rt-quick"><summary>{{ 'reeltap.product_details' | t | escape }}</summary><p>{{ tagged.description | strip_html | truncate: 300 | escape }}</p><a href="{{ tagged.url }}" data-rt-product-link>{{ 'reeltap.view_product' | t | escape }}</a></details>
+              {% if tagged.variants.size >= 250 or tagged.requires_selling_plan %}
+                <a href="{{ tagged.url }}" data-rt-product-link>{{ 'reeltap.choose_options' | t | escape }}</a>
+              {% else %}
+              <form data-rt-cart>
+                {% if block.settings.shop_look and tagged.available %}<label class="rt-include"><input type="checkbox" data-rt-include checked> {{ 'reeltap.include' | t | escape }}</label>{% endif %}
+                <label>{{ 'reeltap.option' | t | escape }}
+                  <select name="id" required>
+                    {% for variant in tagged.variants %}
+                      <option value="{{ variant.id }}" {% unless variant.available %}disabled{% endunless %} {% if variant.id == tagged.selected_or_first_available_variant.id %}selected{% endif %}>{{ variant.title | escape }} — {{ variant.price | money }}{% unless variant.available %} ({{ 'reeltap.sold_out' | t | escape }}){% endunless %}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+                <button type="submit" {% unless tagged.available %}disabled{% endunless %}>{% if tagged.available %}{{ 'reeltap.add' | t | escape }}{% else %}{{ 'reeltap.sold_out' | t | escape }}{% endif %}</button>
+              </form>
+              {% endif %}
+            </div>
+          {% else %}
+            <p>{{ 'reeltap.no_products' | t | escape }}</p>
+          {% endfor %}
+          {% if block.settings.shop_look and entry.products.value.size > 1 %}<button type="button" class="rt-shop-look" data-rt-shop-look>{{ 'reeltap.add_selected' | t | escape }}</button>{% endif %}
+          {% if entry.transcript.value != blank %}<details class="rt-transcript"><summary>{{ 'reeltap.transcript' | t | escape }}</summary><p>{{ entry.transcript.value | escape | newline_to_br }}</p></details>{% endif %}
+          <a href="{{ routes.cart_url }}" class="rt-cart-link">{{ 'reeltap.view_cart' | t | escape }}</a>
+        </div>
+      </template>
+    {% endfor %}
+  </div>
+  {% if count > 0 %}
+    <dialog class="rt-dialog" aria-label="{{ 'reeltap.watch_shop' | t | escape }}">
+      <div class="rt-toolbar">
+        <button type="button" data-rt-prev aria-label="{{ 'reeltap.previous' | t | escape }}">←</button>
+        <span data-rt-position aria-live="polite"></span>
+        <button type="button" data-rt-share aria-label="{{ 'reeltap.share' | t | escape }}">{{ 'reeltap.share' | t | escape }}</button>
+        <button type="button" data-rt-next aria-label="{{ 'reeltap.next' | t | escape }}">→</button>
+        {% if preset.miniplayer %}<button type="button" data-rt-minimize aria-label="{{ 'reeltap.minimize' | t | escape }}" hidden>−</button><button type="button" data-rt-restore aria-label="{{ 'reeltap.restore' | t | escape }}" hidden>↗</button>{% endif %}
+        <button type="button" data-rt-close aria-label="{{ 'reeltap.close' | t | escape }}">×</button>
+      </div>
+      <progress class="rt-progress" data-rt-progress max="100" value="0" aria-label="{{ 'reeltap.progress' | t | escape }}"></progress>
+      <div data-rt-content class="rt-content"></div>
+      <details class="rt-bag"><summary>{{ 'reeltap.bag' | t | escape }}</summary><div data-rt-bag></div><a href="{{ routes.cart_url }}">{{ 'reeltap.view_cart' | t | escape }}</a></details>
+      <div data-rt-status class="rt-status" role="status" aria-live="polite"></div>
+    </dialog>
+  {% elsif request.design_mode %}
+    <p>{{ 'reeltap.preview_empty' | t | escape }}</p>
+  {% elsif pagination == blank %}
+    <style>.rt-widget[data-rt-widget="{{ block.id | escape }}"]{display:none}</style>
+  {% endif %}
+  {% if pagination.pages > 1 %}<nav class="rt-pagination" aria-label="{{ 'reeltap.pages' | t | escape }}">{% if pagination.previous %}<a href="{{ pagination.previous.url | escape }}">{{ 'reeltap.previous_page' | t | escape }}</a>{% endif %}<span>{{ pagination.current_page }} / {{ pagination.pages }}</span>{% if pagination.next %}<a href="{{ pagination.next.url | escape }}">{{ 'reeltap.next_page' | t | escape }}</a>{% endif %}</nav>{% endif %}
+</div>
