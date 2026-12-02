@@ -217,9 +217,9 @@ export async function smartVideos(admin:Admin,shop:string,kind:string,value:stri
   const rule=normalizeRule(kind,value);
   if(rule.kind==="manual")return [];
   const videos=await smartLibrary(admin);
-  return smartSelect(videos,rule,rule.kind==="trending"?await trendingScores(shop):rule.kind==="best_selling"?await sellingScores(shop):{});
+  return smartSelect(videos,rule,rule.kind==="trending"?await trendingScores(shop):rule.kind==="best_selling"?await sellingScores(shop):{},rule.kind==="collection"?await collectionMembers(admin,rule.value,videos):[]);
 }
-async function smartLibrary(admin:Admin){
+export async function smartLibrary(admin:Admin){
   const videos:ReturnType<typeof videoView>[]=[];
   let cursor:string|null=null;
   for(let i=0;i<20;i++){
@@ -240,6 +240,7 @@ async function trendingScores(shop:string){
 export async function refreshSmartPlaylists(admin:Admin,shop:string){
   let cursor:string|null=null,refreshed=0;
   let library:ReturnType<typeof videoView>[]|null=null, scores:Record<string,number>|null=null,sales:Record<string,number>|null=null;
+  const memberships=new Map<string,string[]>();
   for(let i=0;i<4;i++){
     const page=await listPlaylists(admin,cursor);
     for(const entry of page.nodes){
@@ -248,7 +249,8 @@ export async function refreshSmartPlaylists(admin:Admin,shop:string){
       library??=await smartLibrary(admin);
       if(p.rule==="trending")scores??=await trendingScores(shop);
       if(p.rule==="best_selling")sales??=await sellingScores(shop);
-      const ids=smartSelect(library,normalizeRule(p.rule,p.ruleValue),p.rule==="best_selling"?sales||{}:scores||{});
+      if(p.rule==="collection"&&!memberships.has(p.ruleValue))memberships.set(p.ruleValue,await collectionMembers(admin,p.ruleValue,library));
+      const ids=smartSelect(library,normalizeRule(p.rule,p.ruleValue),p.rule==="best_selling"?sales||{}:scores||{},memberships.get(p.ruleValue)||[]);
       if(JSON.stringify(ids)!==JSON.stringify(p.videos))await savePlaylist(admin,p.handle,p.title,ids,false,p.rule,p.ruleValue);
       refreshed++;
     }
@@ -304,11 +306,22 @@ async function syncProductIndex(admin:Admin,id:string,oldProducts:string[],newPr
     await writeProductIndex(admin,product,id,published&&newProducts.includes(product));
   }
 }
-export async function runProductIndexBatch(admin:Admin,after:string|null){
-  const page=await listVideos(admin,after,10);
+export async function runProductIndexBatch(admin:Admin,after:string|null,query:string|null=null){
+  const page=await listVideos(admin,after,20,query);
   let indexed=0;
   for(const entry of page.nodes){const video=videoView(entry);await syncProductIndex(admin,video.id,[],video.products,video.published);indexed++;}
   return {cursor:page.pageInfo.hasNextPage?page.pageInfo.endCursor:null,indexed};
 }
 
 export async function hasNativeFile(admin:Admin,id:string){return Boolean(await find(admin,VIDEO,handleFor("shopify",id)));}
+
+async function collectionMembers(admin:Admin,collection:string,videos:ReturnType<typeof videoView>[]){
+  const check=await gql<{collection:{id:string}|null}>(admin,"query ReelTapCollection($id:ID!){collection(id:$id){id}}",{id:collection});
+  if(!check.collection)throw new Error("Collection is unavailable.");
+  const ids=[...new Set(videos.filter(v=>v.published).flatMap(v=>v.products))],members:string[]=[];
+  for(let i=0;i<ids.length;i+=100){
+    const result=await gql<{nodes:({id:string;inCollection?:boolean}|null)[]}>(admin,"query ReelTapCollectionMembership($ids:[ID!]!,$collection:ID!){nodes(ids:$ids){id ... on Product{inCollection(id:$collection)}}}",{ids:ids.slice(i,i+100),collection});
+    for(const item of result.nodes)if(item?.inCollection)members.push(item.id);
+  }
+  return members;
+}

@@ -49,6 +49,9 @@ model ReelSyncState {
   cursor String?
   healthCursor String?
   indexCursor String?
+  indexUntil DateTime?
+  indexWatermark DateTime?
+  indexLease DateTime?
   lastRun DateTime?
   nextRun DateTime @default(now())
   lockedUntil DateTime?
