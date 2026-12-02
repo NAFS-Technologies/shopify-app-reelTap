@@ -2,7 +2,8 @@
 
 ## Completed offline checks
 
-- Sixteen dependency-free Node tests: passed against Git-verified source and test files, including retained merchandise and stale order snapshots.
+- Previous offline verification: sixteen dependency-free Node tests passed against Git-verified sources, including retained merchandise and stale order snapshots.
+- This update: three billing decision tests passed on Node 22.16.0 after matching the committed source and test blob hashes. Four configuration preflight scenarios (unlinked app, valid settings, pricing disabled with enforcement, incomplete TikTok credentials) also passed against the committed preflight script, using disposable fixture configuration and no real credentials. Reproducible tests are included in the repository.
 - Three Chromium fixture runs (1280px, 390px tracking on, 390px tracking off): passed against the Git-verified storefront JS. No actual Shopify/third-party requests, video streaming or Liquid rendering were performed. The fixture exercises modal behavior, variant selection, timed hotspot/caption controls, single/multi-add, failures, consent, lazy iframe creation and focus return.
 - Reproduce with npm run validate:offline, python scripts/check-migrations.py and python scripts/storefront-smoke.py. Local Chromium 144 ran the fixtures with Playwright 1.57.0. The test fixture does not use the actual Liquid/CSS, provider media, or a Shopify store.
 - All six SQLite migration files and the migration-check script match their Git blob hashes. Applied in-memory in sequence; integrity_check returned ok and all ten application tables plus reconciliation columns were present.
@@ -24,4 +25,4 @@
 - [ ] Verify privacy/data-request handling, protected customer data access, rights to content and music, app listing and Shopify review requirements.
 - [ ] Configure secure persistent hosting, backups, secret rotation, cron, monitoring and recovery.
 
-The current environment cannot resolve github.com or registry.npmjs.org, and GitHub reports zero CI runs. No CI or production-store pass is claimed until actual results are recorded. Pricing, provider approvals and deployment are external release dependencies. Run npm run preflight to identify missing production configuration.
+The current environment cannot resolve github.com or registry.npmjs.org, and GitHub reports zero CI runs. PR #1 is ready for review to trigger CI; merge still requires successful build and review. No CI or production-store pass is claimed until actual results are recorded. Pricing, provider approvals and deployment are external release dependencies. Run npm run preflight to identify missing production configuration.
