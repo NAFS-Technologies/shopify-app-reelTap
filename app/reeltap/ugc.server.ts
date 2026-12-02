@@ -37,7 +37,7 @@ export async function intakeStatus(shop:string){
 }
 export async function moderateSubmission(admin:Admin,shop:string,id:string,decision:string){
   if(!/^[a-f0-9-]{36}$/.test(id)||!["approve","reject","delete"].includes(decision))throw new Error("Invalid moderation action.");
-  if(decision==="delete"){await db.reelSubmission.deleteMany({where:{shop,id,status:{not:"processing"}}});return;}
+  if(decision==="delete"){const row=await db.reelSubmission.findFirst({where:{shop,id}});if(!row)return;if(["processing","uploading","cleanup_queued","cleanup_processing"].includes(row.status)||row.fileId&&["rejected","abandoned","cleanup_blocked"].includes(row.status))throw new Error("Resolve file cleanup before removing this record.");await db.reelSubmission.deleteMany({where:{shop,id,status:row.status}});return;}
   if(decision==="reject"){await db.reelSubmission.updateMany({where:{shop,id,status:"pending"},data:{status:"rejected"}});return;}
   const row=await db.reelSubmission.findFirst({where:{shop,id,status:"pending",rights:true}});
   if(!row)throw new Error("Submission no longer pending.");
