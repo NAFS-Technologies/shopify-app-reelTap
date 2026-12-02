@@ -1,3 +1,4 @@
+import {requireActivePlan} from "../reeltap/pricing.server";
 import { timingSafeEqual } from "node:crypto";
 import type { ActionFunctionArgs } from "react-router";
 import db from "../db.server";
@@ -24,6 +25,7 @@ export async function action({request}:ActionFunctionArgs){
     if(!lock.count)continue;
     try{
       const {admin}=await unauthenticated.admin(domain);
+      await requireActivePlan(admin,domain);
       const state=await db.reelSyncState.findUniqueOrThrow({where:{shop:domain}});
       const page=instagramConfigured()?await listSources(admin,state.cursor,5):{nodes:[],pageInfo:{hasNextPage:false,endCursor:null}};
       let failed=0,added=0;

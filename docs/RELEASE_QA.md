@@ -20,8 +20,8 @@
 - [ ] Test iOS Safari, Android Chrome, desktop Safari/Chrome/Firefox, keyboard navigation, focus return, reduced motion, zoom, captions and screen readers; audit against WCAG 2.2 AA.
 - [ ] Test viewport loading, video pause and unload, page speed and layout stability; compare with widget disabled.
 - [ ] Test consent opt-in/opt-out, pixel events, duplicate webhooks, cancelled/test orders, multiple currencies and data deletion.
-- [ ] Verify hosted App Pricing and subscription changes; agree on plan pricing/entitlements and implement enforcement if needed.
+- [ ] Configure hosted plans and confirm no-charge development-store billing, active subscription, cancellation, provider failures and opt-in paid-action enforcement. Keep privacy, removal and existing published content accessible. Plan-specific quotas remain a pricing decision.
 - [ ] Verify privacy/data-request handling, protected customer data access, rights to content and music, app listing and Shopify review requirements.
 - [ ] Configure secure persistent hosting, backups, secret rotation, cron, monitoring and recovery.
 
-The current environment cannot resolve github.com or registry.npmjs.org, and GitHub reports zero CI runs. No CI or production-store pass is claimed until actual results are recorded. Pricing, provider approvals and deployment are external release dependencies.
+The current environment cannot resolve github.com or registry.npmjs.org, and GitHub reports zero CI runs. No CI or production-store pass is claimed until actual results are recorded. Pricing, provider approvals and deployment are external release dependencies. Run npm run preflight to identify missing production configuration.

@@ -1,3 +1,4 @@
+import {requireActivePlan} from "../reeltap/pricing.server";
 import type {ActionFunctionArgs,LoaderFunctionArgs} from "react-router";
 import {useFetcher,useLoaderData} from "react-router";
 import {authenticate} from "../shopify.server";
@@ -13,7 +14,7 @@ export async function action({request}:ActionFunctionArgs){
   const {admin,session}=await authenticate.admin(request);
   const form=await request.formData();
   try{
-    if(form.get("intent")==="enable")await enablePixel(admin,session.shop);
+    if(form.get("intent")==="enable"){await requireActivePlan(admin,session.shop);await enablePixel(admin,session.shop);}
     else if(form.get("intent")==="disable")await disablePixel(admin,session.shop);
     else throw new Error("Unknown action.");
     return {error:false,message:"Analytics settings updated."};

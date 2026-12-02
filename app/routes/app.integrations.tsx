@@ -1,3 +1,4 @@
+import {requireActivePlan} from "../reeltap/pricing.server";
 import { useState } from "react";
 import type { LoaderFunctionArgs, ActionFunctionArgs } from "react-router";
 import { useFetcher,useLoaderData } from "react-router";
@@ -15,6 +16,7 @@ export async function action({request}:ActionFunctionArgs){
   const {admin,session}=await authenticate.admin(request);
   const f=await request.formData(),username=String(f.get("username")||""),intent=String(f.get("intent")||"");
   try{
+    if(["tiktok-start","tiktok-confirm","tiktok-sync","sync"].includes(intent))await requireActivePlan(admin,session.shop);
     if(intent==="tiktok-start")return {error:false,message:"Open the TikTok authorization page, then return here.",authorize:await startTikTok(session.shop)};
     if(intent==="tiktok-confirm"){await confirmTikTok(session.shop);return {error:false,message:"TikTok connected. Sync now or wait for the configured scheduler."};}
     if(intent==="tiktok-disconnect"){const revoked=await disconnectTikTok(session.shop);return {error:false,message:revoked?"TikTok disconnected.":"Local connection removed. Revoke ReelTap in TikTok settings if it is still listed."};}

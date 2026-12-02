@@ -1,3 +1,4 @@
+import {requireActivePlan} from "../reeltap/pricing.server";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { useState } from "react";
 import type { ActionFunctionArgs,LoaderFunctionArgs } from "react-router";
@@ -22,6 +23,7 @@ export async function action({request}:ActionFunctionArgs){
   try{
     if(v("intent")==="delete"){await deletePlaylist(admin,v("handle"));return {error:false,message:"Playlist removed. Videos retained."};}
     if(v("intent")!=="save")throw new Error("Unknown action.");
+    await requireActivePlan(admin,session.shop);
     const videos:unknown=JSON.parse(v("videos"));
     if(!Array.isArray(videos)||videos.some(id=>typeof id!=="string"))throw new Error("Invalid video list.");
     const kind=v("rule")||"manual",value=v("ruleValue");

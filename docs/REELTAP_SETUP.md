@@ -10,7 +10,7 @@ The included Prisma SQLite database stores installation sessions, temporary uplo
 
 1. Use Node 22.12+ and install Shopify CLI. Run npm install, npm run setup, npm test, npm run typecheck, npm run lint and npm run build.
 2. Link the app with Shopify CLI (npm run config:link). The committed client_id is deliberately empty. Configure HTTPS app URL and authorized redirect URLs in Shopify's app settings. Copy .env.example to your private environment and populate secrets via the hosting provider, never Git.
-3. Request scopes from shopify.app.toml: products, Files, metaobjects, web pixels, customer events and orders. Confirm current API permissions and any protected customer data approval before enabling attribution.
+3. Request scopes from shopify.app.toml: products, Files, web pixels, customer events and orders. App-owned metaobjects no longer require additional scopes with Admin API 2026-04 or newer. Confirm current API permissions and any protected customer data approval before enabling attribution.
 4. Use npm run dev with a development store; deploy the app configuration and extensions using npm run deploy after linking. Deploy the separately hosted React Router runtime, running Prisma migrations before starting the process. Verify that app-owned definitions resolve in Liquid, and both the theme and pixel extensions install.
 5. Upload a licensed video directly through ReelTap or select a Shopify File. Tag products, add captions/hotspots if desired, and publish. Add a Watch & Shop theme app block in the theme editor; select layout, playlist handle and display options. For a dedicated Watch & Shop page, create a Shopify page/template and place the feed block there. Link it in navigation if wanted.
 6. Under Analytics, enable the pixel after the extension is deployed; verify the Shopify privacy/consent configuration and signed order webhooks before using reporting.
@@ -33,7 +33,7 @@ The web pixel records engagement only after the merchant enables tracking and Sh
 
 ## Shopify App Pricing
 
-Pricing is disabled by default. Configure actual pricing plans in the Shopify Partner/Dev Dashboard before setting REELTAP_PRICING_ENABLED=true. Supply REELTAP_APP_HANDLE for the Shopify-hosted plan page; supply SHOPIFY_PARTNER_ORG_ID, SHOPIFY_APP_GID and SHOPIFY_PARTNER_API_ACCESS_TOKEN for active subscription lookup. Plan prices, limits, trials and feature entitlements have not been selected; no automatic charge or paid-plan enforcement is enabled by default. Validate Partner API version/schema, hosted pricing, subscription changes and cancellation before public release.
+Pricing is disabled by default. Configure actual pricing plans in the Shopify Partner/Dev Dashboard before setting REELTAP_PRICING_ENABLED=true. Supply REELTAP_APP_HANDLE for the Shopify-hosted plan page; supply SHOPIFY_PARTNER_ORG_ID, SHOPIFY_APP_GID and SHOPIFY_PARTNER_API_ACCESS_TOKEN for active subscription lookup. Plan prices, limits and trials have not been selected. After configuring and testing at least one hosted plan and the Partner API, explicitly set REELTAP_ENFORCE_SUBSCRIPTION=true to require a confirmed active subscription for new imports/uploads, publishing, playlist changes, social sync and activation of analytics. The check uses activeSubscription, caches only active results for five minutes, and distinguishes unavailable from no subscription. Existing storefront content, data access, unpublishing, deletion, disconnect and privacy requests remain available. No prices or usage charges are hardcoded; plan-specific quotas and storefront removal on cancellation are not enabled. Validate Partner API version/schema, hosted pricing, subscription changes and cancellation before public release.
 
 ## Current bounds and limitations
 
@@ -42,6 +42,10 @@ Pricing is disabled by default. Configure actual pricing plans in the Shopify Pa
 - Native captions and interactive product hotspots work with Shopify-hosted video; third-party embeds retain provider controls, consent requirements, music rights, regional and availability constraints. Imported URL syntax does not guarantee playback.
 - Cart addition uses Shopify Ajax Cart with locale-aware paths; cart count refresh and reeltap:cart-updated integration hooks are included. Theme-specific cart drawers and checkout behavior require cross-theme testing.
 - Storefront styles are scoped; native playback respects reduced motion. WCAG 2.2 AA and performance targets remain acceptance criteria, not certified results.
+
+## Production preflight
+
+Run npm run preflight with the production environment injected before deploying. It reports missing/invalid configuration without printing secret values. A passing preflight is not a provider approval or a live-store test.
 
 ## Verification
 

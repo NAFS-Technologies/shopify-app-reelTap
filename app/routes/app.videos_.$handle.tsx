@@ -1,3 +1,4 @@
+import {requireActivePlan} from "../reeltap/pricing.server";
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData, redirect } from "react-router";
@@ -11,11 +12,12 @@ export async function loader({request,params}:LoaderFunctionArgs){
   return {video,images:await listImages(admin),names:await productNames(admin,video.products)};
 }
 export async function action({request,params}:ActionFunctionArgs){
-  const {admin}=await authenticate.admin(request);
+  const {admin,session}=await authenticate.admin(request);
   const f=await request.formData(), value=(k:string)=>String(f.get(k)||"");
   try{
     if(value("intent")==="delete"){await deleteVideo(admin,params.handle||"");return redirect("/app/videos");}
     if(value("intent")!=="save")throw new Error("Unknown action.");
+    if(value("published")==="true")await requireActivePlan(admin,session.shop);
     const products:unknown=JSON.parse(value("products"));
     if(!Array.isArray(products)||products.some(p=>typeof p!=="string"))throw new Error("Invalid products.");
     await updateVideo(admin,params.handle||"",value("title"),value("playlist"),products,value("published")==="true",value("thumbnail"),value("transcript"),JSON.parse(value("timing")||"[]"),value("captions"));

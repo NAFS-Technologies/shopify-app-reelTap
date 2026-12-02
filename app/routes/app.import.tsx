@@ -1,3 +1,4 @@
+import {requireActivePlan} from "../reeltap/pricing.server";
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
@@ -10,9 +11,10 @@ export async function loader({request}:LoaderFunctionArgs){
   return {files:await listFiles(admin)};
 }
 export async function action({request}:ActionFunctionArgs){
-  const {admin}=await authenticate.admin(request);
+  const {admin,session}=await authenticate.admin(request);
   const f=await request.formData(), value=(k:string)=>String(f.get(k)||"");
   try{
+    await requireActivePlan(admin,session.shop);
     switch(value("intent")){
       case "social":{
         if(value("rights")!=="true")throw new Error("Confirm that you have permission to display the videos.");
