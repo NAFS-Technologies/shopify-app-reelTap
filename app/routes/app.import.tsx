@@ -1,0 +1,59 @@
+import {requireActivePlan} from "../reeltap/pricing.server";
+import { useState } from "react";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import { useFetcher, useLoaderData } from "react-router";
+import { authenticate } from "../shopify.server";
+import { listFiles, importSocial, importFile } from "../reeltap/shopify-content.server";
+import UploadVideo from "../reeltap/UploadVideo";
+import { uniqueLinks } from "../reeltap/social.mjs";
+export async function loader({request}:LoaderFunctionArgs){
+  const {admin}=await authenticate.admin(request);
+  return {files:await listFiles(admin)};
+}
+export async function action({request}:ActionFunctionArgs){
+  const {admin,session}=await authenticate.admin(request);
+  const f=await request.formData(), value=(k:string)=>String(f.get(k)||"");
+  try{
+    await requireActivePlan(admin,session.shop);
+    switch(value("intent")){
+      case "social":{
+        if(value("rights")!=="true")throw new Error("Confirm that you have permission to display the videos.");
+        let added=0,skipped=0;const errors:string[]=[];
+        for(const link of uniqueLinks(value("links"))){
+          try{if(await importSocial(admin,link))added++;else skipped++;}
+          catch(error){errors.push(error instanceof Error?error.message:"Import failed.");}
+        }
+        return {message:added+" imported, "+skipped+" already in library"+(errors.length?", "+errors.length+" failed. "+errors.join(" | "):"."),error:errors.length>0};
+      }
+      case "file": return {message:await importFile(admin,value("file"),value("title"))?"Video imported as draft.":"Video already exists.",error:false};
+      default:throw new Error("Unknown action.");
+    }
+  }catch(error){return {message:error instanceof Error?error.message:"Request failed.",error:true};}
+}
+
+export default function ImportVideos(){
+  const {files}=useLoaderData<typeof loader>();
+  const social=useFetcher<typeof action>(),native=useFetcher<typeof action>();
+  const [links,setLinks]=useState(""),[file,setFile]=useState(""),[title,setTitle]=useState(""),[rights,setRights]=useState(false);
+  return <s-page heading="Add videos">
+    <s-link slot="breadcrumb-actions" href="/app/videos">Video library</s-link>
+    <UploadVideo/>
+    <s-section heading="Import social videos">
+      <s-stack direction="block" gap="base">
+        <s-text-area label="Public Instagram Reel and TikTok links (one per line, up to 25)" value={links} onInput={e=>setLinks(e.currentTarget.value)} placeholder="https://www.instagram.com/reel/…/"/>
+        <s-checkbox label="I have permission to display these videos on my store." checked={rights} onChange={e=>setRights(e.currentTarget.checked)}/>
+        <s-button variant="primary" disabled={!rights||!links.trim()||social.state!=="idle"} onClick={()=>social.submit({intent:"social",links,rights:String(rights)},{method:"POST"})}>Import as drafts</s-button>
+        {social.data&&<s-banner tone={social.data.error?"critical":"success"}>{social.data.message}</s-banner>}
+      </s-stack>
+    </s-section>
+    <s-section heading="Shopify Files">
+      <s-paragraph>Upload original videos in Shopify Content → Files, then select a ready video below.</s-paragraph>
+      <s-stack direction="block" gap="base">
+        <s-select label="Video" value={file} onChange={e=>setFile(e.currentTarget.value)}><s-option value="">Select a video</s-option>{files.map(f=><s-option key={f.id} value={f.id}>{f.alt||"Video "+f.id.split("/").pop()}</s-option>)}</s-select>
+        <s-text-field label="Title (optional)" value={title} onInput={e=>setTitle(e.currentTarget.value)}/>
+        <s-button disabled={!file||native.state!=="idle"} onClick={()=>native.submit({intent:"file",file,title},{method:"POST"})}>Import Shopify video</s-button>
+        {native.data&&<s-banner tone={native.data.error?"critical":"success"}>{native.data.message}</s-banner>}
+      </s-stack>
+    </s-section>
+  </s-page>;
+}

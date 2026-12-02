@@ -10,7 +10,7 @@ generator client {
 // See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
 datasource db {
   provider = "sqlite"
-  url      = "file:dev.sqlite"
+  url      = env("DATABASE_URL")
 }
 
 model Session {
@@ -31,4 +31,94 @@ model Session {
   emailVerified Boolean?  @default(false)
   refreshToken        String?
   refreshTokenExpires DateTime?
+}
+
+model ReelUpload {
+  id String @id
+  shop String
+  resourceUrl String
+  state String @default("pending")
+  fileId String?
+  expiresAt DateTime
+  @@index([shop])
+  @@index([expiresAt])
+}
+
+model ReelSyncState {
+  shop String @id
+  cursor String?
+  lastRun DateTime?
+  nextRun DateTime @default(now())
+  lockedUntil DateTime?
+  status String @default("pending")
+}
+
+model ReelPixel {
+  shop String @id
+  keyHash String
+}
+model ReelEvent {
+  id String @id
+  shop String
+  video String
+  widget String
+  kind String
+  amount Int
+  createdAt DateTime @default(now())
+  @@index([shop,createdAt])
+  @@index([createdAt])
+}
+model ReelOrder {
+  id String @id
+  shop String
+  cancelled Boolean @default(false)
+  redacted Boolean @default(false)
+  sourceUpdatedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([shop])
+  @@index([createdAt])
+}
+model ReelSale {
+  id Int @id @default(autoincrement())
+  shop String
+  orderId String
+  video String
+  widget String
+  currency String
+  amountMicros BigInt
+  quantity Int
+  createdAt DateTime @default(now())
+  @@index([shop,createdAt])
+  @@index([orderId])
+  @@index([createdAt])
+}
+
+model ReelOAuthState {
+  id String @id
+  shop String
+  expiresAt DateTime
+  @@index([shop])
+  @@index([expiresAt])
+}
+model ReelTikTok {
+  shop String @id
+  account String
+  access String
+  refresh String
+  expiresAt DateTime
+  refreshExpiresAt DateTime
+  refreshingUntil DateTime?
+  confirmed Boolean @default(false)
+  lastSync DateTime?
+}
+
+model ReelPrivacyRequest {
+  id String @id
+  shop String
+  requestRef String
+  orderHashes String
+  createdAt DateTime @default(now())
+  resolvedAt DateTime?
+  @@index([shop,createdAt])
+  @@index([resolvedAt])
 }

@@ -1,0 +1,239 @@
+import { createHash } from "node:crypto";
+import type { authenticate } from "../shopify.server";
+import { normalizeTiming,parseCaptions } from "./timing.mjs";
+import { normalizeRule,smartSelect } from "./smart.mjs";
+import db from "../db.server";
+import { parseSocial, instagramUsername } from "./social.mjs";
+
+export type Admin = Awaited<ReturnType<typeof authenticate.admin>>["admin"];
+type Field = { key: string; value: string | null };
+type Entry = { id: string; handle: string; fields: Field[]; capabilities: { publishable: { status: string } | null } };
+type Page<T> = { nodes: T[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } };
+type Mutation = { metaobject: { id: string } | null; userErrors: { message: string }[] };
+const VIDEO = "$app:reeltap_video";
+const SOURCE = "$app:reeltap_source";
+const fields = "id handle fields { key value } capabilities { publishable { status } }";
+export const getField = (entry: Entry, key: string) => entry.fields.find(f => f.key === key)?.value || "";
+const handleFor = (platform: string, id: string) => platform + "-" + createHash("sha256").update(id).digest("hex").slice(0, 32);
+export async function gql<T>(admin: Admin, query: string, variables: Record<string, unknown> = {}): Promise<T> {
+  const response = await admin.graphql(query, { variables });
+  const body = await response.json() as { data?: T; errors?: { message: string }[] };
+  if (!response.ok || body.errors?.length || !body.data) throw new Error("Shopify could not complete the request. Check permissions and app deployment.");
+  return body.data;
+}
+function check(result: Mutation) {
+  if (result.userErrors.length || !result.metaobject) throw new Error(result.userErrors.map(e => e.message).join("; ") || "Shopify did not save the record.");
+  return result.metaobject;
+}
+async function list(admin: Admin, type: string, after: string | null = null, size=50) {
+  const data = await gql<{ metaobjects: Page<Entry> }>(admin,
+    "query ReelTapEntries($type:String!, $after:String,$size:Int!){metaobjects(type:$type,first:$size,after:$after){nodes{" + fields + "} pageInfo{hasNextPage endCursor}}}", {type,after,size});
+  return data.metaobjects;
+}
+export const listVideos = (admin: Admin, after: string | null = null) => list(admin, VIDEO, after);
+export const listSources = (admin: Admin, after: string|null=null,size=50) => list(admin, SOURCE,after,size);
+async function find(admin: Admin, type: string, handle: string) {
+  const data = await gql<{ metaobjectByHandle: Entry | null }>(admin,
+    "query ReelTapFind($handle:MetaobjectHandleInput!){metaobjectByHandle(handle:$handle){" + fields + "}}", {handle:{type,handle}});
+  return data.metaobjectByHandle;
+}
+const asFields = (values: Record<string,string>) => Object.entries(values).map(([key,value])=>({key,value}));
+async function create(admin: Admin, type: string, handle: string, values: Record<string,string>, draft: boolean) {
+  const data = await gql<{ metaobjectCreate: Mutation }>(admin,
+    "mutation ReelTapCreate($input:MetaobjectCreateInput!){metaobjectCreate(metaobject:$input){metaobject{id} userErrors{message}}}",
+    {input:{type,handle,fields:asFields(values),...(draft?{capabilities:{publishable:{status:"DRAFT"}}}:{})}});
+  return check(data.metaobjectCreate);
+}
+export async function importSocial(admin: Admin, input: string, caption = "") {
+  const {platform,externalId,permalink} = parseSocial(input);
+  const handle = handleFor(platform,externalId);
+  if (await find(admin,VIDEO,handle)) return false;
+  try {
+    await create(admin,VIDEO,handle,{title:caption.trim().replace(/\s+/g," ").slice(0,120)|| (platform==="instagram"?"Instagram Reel":"TikTok video"),platform,permalink,external_id:externalId,imported_at:new Date().toISOString()},true);
+  } catch (error) {
+    if (await find(admin,VIDEO,handle)) return false;
+    throw error;
+  }
+  return true;
+}
+export async function listFiles(admin: Admin) {
+  const data = await gql<{files:Page<{id:string;alt:string|null;fileStatus:string;__typename:string}>}>(admin,
+    "query ReelTapFiles{files(first:50,query:\"media_type:VIDEO\",sortKey:CREATED_AT,reverse:true){nodes{__typename id alt fileStatus} pageInfo{hasNextPage endCursor}}}");
+  return data.files.nodes.filter(f=>f.__typename==="Video"&&f.fileStatus==="READY");
+}
+export async function importFile(admin: Admin, id: string, title: string) {
+  if (!/^gid:\/\/shopify\/Video\/\d+$/.test(id)) throw new Error("Select a Shopify video.");
+  const data = await gql<{node:{__typename:string;fileStatus:string}|null}>(admin,
+    "query ReelTapFile($id:ID!){node(id:$id){__typename ... on Video{fileStatus}}}",{id});
+  if(data.node?.__typename!=="Video"||data.node.fileStatus!=="READY") throw new Error("Video is not ready or does not belong to this store.");
+  const handle=handleFor("shopify",id);
+  if(await find(admin,VIDEO,handle))return false;
+  await create(admin,VIDEO,handle,{title:title.trim().replace(/\s+/g," ").slice(0,120)||"Shopify video",platform:"shopify",video_file:id,external_id:id,imported_at:new Date().toISOString()},true);
+  return true;
+}
+export async function updateVideo(admin:Admin,handle:string,title:string,playlist:string,products:string[],publish:boolean,thumbnail:string,transcript:string,timing:unknown,captions:string) {
+  const entry=await find(admin,VIDEO,handle);
+  if(!entry)throw new Error("Video no longer exists.");
+  title=title.trim();playlist=playlist.trim();
+  if(!title||title.length>120||/[\r\n]/.test(title)||playlist.length>80||/[\r\n]/.test(playlist))throw new Error("Enter a title (1–120 characters) and optional playlist (up to 80 characters).");
+  if(products.length>10||products.some(id=>!/^gid:\/\/shopify\/Product\/\d+$/.test(id)))throw new Error("Choose at most 10 products.");
+  const ids=[...new Set(products)];
+  if(ids.length){
+    const data=await gql<{nodes:({id:string;__typename:string}|null)[]}>(admin,"query ReelTapProducts($ids:[ID!]!){nodes(ids:$ids){__typename id}}",{ids});
+    if(data.nodes.length!==ids.length||data.nodes.some(n=>n?.__typename!=="Product"))throw new Error("One or more products are unavailable.");
+  }
+  if(transcript.length>8000)throw new Error("Transcript must be 8,000 characters or fewer.");
+  if(thumbnail){
+    if(!/^gid:\/\/shopify\/MediaImage\/\d+$/.test(thumbnail))throw new Error("Select a Shopify image.");
+    const result=await gql<{node:{__typename:string;fileStatus:string}|null}>(admin,"query ReelTapThumbnail($id:ID!){node(id:$id){__typename ... on MediaImage{fileStatus}}}",{id:thumbnail});
+    if(result.node?.__typename!=="MediaImage"||result.node.fileStatus!=="READY")throw new Error("Thumbnail is unavailable.");
+  }
+  const cues=normalizeTiming(timing,ids);
+  if(getField(entry,"platform")!=="shopify"&&(cues.length||captions.trim()))throw new Error("Timed hotspots and captions require Shopify-hosted video.");
+  const captionCues=parseCaptions(captions);
+  const data=await gql<{metaobjectUpdate:Mutation}>(admin,
+    "mutation ReelTapUpdate($id:ID!,$input:MetaobjectUpdateInput!){metaobjectUpdate(id:$id,metaobject:$input){metaobject{id} userErrors{message}}}",
+    {id:entry.id,input:{fields:asFields({title,playlist,products:JSON.stringify(ids),thumbnail:JSON.stringify(thumbnail?[thumbnail]:[]),transcript:transcript.trim(),timing:JSON.stringify(cues),captions:JSON.stringify(captionCues),caption_source:captions.trim()}),capabilities:{publishable:{status:publish?"ACTIVE":"DRAFT"}}}});
+  return check(data.metaobjectUpdate);
+}
+export async function deleteVideo(admin:Admin,handle:string){
+  const entry=await find(admin,VIDEO,handle);
+  if(!entry) return;
+  const data=await gql<{metaobjectDelete:{deletedId:string|null;userErrors:{message:string}[]}}>(admin,
+    "mutation ReelTapDelete($id:ID!){metaobjectDelete(id:$id){deletedId userErrors{message}}}",{id:entry.id});
+  if(data.metaobjectDelete.userErrors.length)throw new Error(data.metaobjectDelete.userErrors.map(e=>e.message).join("; "));
+}
+export function videoView(entry:Entry){
+  let products:string[]=[];
+  try{const parsed:unknown=JSON.parse(getField(entry,"products")||"[]");if(Array.isArray(parsed))products=parsed.filter((p):p is string=>typeof p==="string");}catch{/* corrupted references can be replaced */}
+  return {id:entry.id,handle:entry.handle,title:getField(entry,"title"),platform:getField(entry,"platform"),permalink:getField(entry,"permalink"),playlist:getField(entry,"playlist"),products,thumbnail:getThumbnail(entry),transcript:getField(entry,"transcript"),timing:readTiming(entry),captions:getField(entry,"caption_source"),importedAt:getField(entry,"imported_at"),published:entry.capabilities.publishable?.status==="ACTIVE"};
+}
+export const instagramConfigured=()=>Boolean(process.env.META_IG_ID&&process.env.META_ACCESS_TOKEN&&/^v\d+\.\d+$/.test(process.env.META_GRAPH_VERSION||""));
+export async function saveSource(admin:Admin,raw:string){
+  const username=instagramUsername(raw);
+  const handle=handleFor("instagram",username);
+  if(!(await find(admin,SOURCE,handle)))await create(admin,SOURCE,handle,{username},false);
+  return username;
+}
+export async function removeSource(admin:Admin,raw:string){
+  const entry=await find(admin,SOURCE,handleFor("instagram",instagramUsername(raw)));
+  if(!entry)return;
+  const data=await gql<{metaobjectDelete:{userErrors:{message:string}[]}}>(admin,"mutation ReelTapDeleteSource($id:ID!){metaobjectDelete(id:$id){userErrors{message}}}",{id:entry.id});
+  if(data.metaobjectDelete.userErrors.length)throw new Error("Could not remove source.");
+}
+export async function syncInstagram(admin:Admin,raw:string){
+  const username=instagramUsername(raw);
+  if(!instagramConfigured())throw new Error("Instagram discovery is not configured by ReelTap.");
+  const igId=process.env.META_IG_ID!;
+  if(!/^\d+$/.test(igId))throw new Error("Instagram discovery configuration is invalid.");
+  const url=new URL("https://graph.facebook.com/"+process.env.META_GRAPH_VERSION+"/"+igId);
+  url.searchParams.set("fields","business_discovery.username("+username+"){media.limit(25){id,caption,media_type,permalink,timestamp}}");
+  const res=await fetch(url,{headers:{Authorization:"Bearer "+process.env.META_ACCESS_TOKEN},signal:AbortSignal.timeout(15000),redirect:"error"});
+  const json=await res.json() as {business_discovery?:{media?:{data?:{media_type:string;permalink:string;caption?:string}[]}}};
+  if(!res.ok||!json.business_discovery?.media?.data)throw new Error("Instagram discovery failed. Verify the professional account and Meta API permissions.");
+  let added=0,skipped=0;
+  for(const media of json.business_discovery.media.data){
+    if(media.media_type!=="VIDEO")continue;
+    try{parseSocial(media.permalink);}catch{continue;}
+    if(await importSocial(admin,media.permalink,media.caption||""))added++;else skipped++;
+  }
+  return {added,skipped};
+}
+
+const PLAYLIST = "$app:reeltap_playlist";
+export const listPlaylists = (admin:Admin,after:string|null=null) => list(admin,PLAYLIST,after);
+export async function getVideo(admin:Admin,handle:string){
+  const entry=await find(admin,VIDEO,handle);
+  return entry?videoView(entry):null;
+}
+export function playlistView(entry:Entry){
+  let videos:string[]=[];
+  try{const v:unknown=JSON.parse(getField(entry,"videos")||"[]");if(Array.isArray(v))videos=v.filter((id):id is string=>typeof id==="string");}catch{/* empty invalid list */}
+  return {id:entry.id,handle:entry.handle,title:getField(entry,"title"),videos,rule:getField(entry,"rule_kind")||"manual",ruleValue:getField(entry,"rule_value")};
+}
+export async function getPlaylist(admin:Admin,handle:string){
+  const entry=await find(admin,PLAYLIST,handle);
+  return entry?playlistView(entry):null;
+}
+export async function savePlaylist(admin:Admin,handle:string,title:string,videos:string[],isNew:boolean,ruleKind="manual",ruleValue=""){
+  handle=handle.trim().toLowerCase();title=title.trim();
+  if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(handle)||handle.length>64)throw new Error("Use a handle of up to 64 lowercase letters, numbers and hyphens.");
+  if(!title||title.length>120||/[\r\n]/.test(title))throw new Error("Enter a playlist title.");
+  if(videos.length>25||videos.some(id=>!/^gid:\/\/shopify\/Metaobject\/\d+$/.test(id)))throw new Error("Select up to 25 videos.");
+  const existing=await find(admin,PLAYLIST,handle);
+  if(isNew&&existing)throw new Error("That playlist handle is already in use.");
+  if(!isNew&&!existing)throw new Error("Playlist not found.");
+  const rule=normalizeRule(ruleKind,ruleValue);
+  const values={title,videos:JSON.stringify([...new Set(videos)]),rule_kind:rule.kind,rule_value:rule.value};
+  if(!existing)return create(admin,PLAYLIST,handle,values,false);
+  const data=await gql<{metaobjectUpdate:Mutation}>(admin,"mutation ReelTapPlaylistUpdate($id:ID!,$input:MetaobjectUpdateInput!){metaobjectUpdate(id:$id,metaobject:$input){metaobject{id} userErrors{message}}}",{id:existing.id,input:{fields:asFields(values)}});
+  return check(data.metaobjectUpdate);
+}
+export async function deletePlaylist(admin:Admin,handle:string){
+  const entry=await find(admin,PLAYLIST,handle);
+  if(!entry)return;
+  const data=await gql<{metaobjectDelete:{userErrors:{message:string}[]}}>(admin,"mutation ReelTapPlaylistDelete($id:ID!){metaobjectDelete(id:$id){userErrors{message}}}",{id:entry.id});
+  if(data.metaobjectDelete.userErrors.length)throw new Error("Could not remove playlist.");
+}
+
+function getThumbnail(entry:Entry){
+  try{const list:unknown=JSON.parse(getField(entry,"thumbnail")||"[]");return Array.isArray(list)&&typeof list[0]==="string"?list[0]:"";}catch{return "";}
+}
+export async function listImages(admin:Admin){
+  const data=await gql<{files:Page<{id:string;alt:string|null;fileStatus:string;__typename:string;image?:{url:string}|null}>}>(admin,
+    "query ReelTapImages{files(first:50,query:\"media_type:IMAGE\",sortKey:CREATED_AT,reverse:true){nodes{__typename id alt fileStatus ... on MediaImage{image{url}}} pageInfo{hasNextPage endCursor}}}");
+  return data.files.nodes.filter(f=>f.__typename==="MediaImage"&&f.fileStatus==="READY");
+}
+
+type Timing={product:string;start:number;end:number;x:number;y:number};
+function readTiming(entry:Entry):Timing[]{
+  try{return normalizeTiming(JSON.parse(getField(entry,"timing")||"[]"),JSON.parse(getField(entry,"products")||"[]"));}catch{return [];}
+}
+export async function productNames(admin:Admin,ids:string[]){
+  if(!ids.length)return {};
+  const r=await gql<{nodes:({id:string;title?:string}|null)[]}>(admin,"query ReelTapNames($ids:[ID!]!){nodes(ids:$ids){id ... on Product{title}}}",{ids});
+  return Object.fromEntries(r.nodes.filter((n):n is {id:string;title?:string}=>Boolean(n)).map(n=>[n.id,n.title||"Product"]));
+}
+export async function smartVideos(admin:Admin,shop:string,kind:string,value:string){
+  const rule=normalizeRule(kind,value);
+  if(rule.kind==="manual")return [];
+  const videos=await smartLibrary(admin);
+  return smartSelect(videos,rule,rule.kind==="trending"?await trendingScores(shop):{});
+}
+async function smartLibrary(admin:Admin){
+  const videos:ReturnType<typeof videoView>[]=[];
+  let cursor:string|null=null;
+  for(let i=0;i<20;i++){
+    const page=await listVideos(admin,cursor);
+    videos.push(...page.nodes.map(videoView));
+    if(!page.pageInfo.hasNextPage)break;
+    if(i===19)throw new Error("Smart playlist library exceeds the current 1,000-record scan limit.");
+    cursor=page.pageInfo.endCursor;
+  }
+  return videos;
+}
+async function trendingScores(shop:string){
+  const engagement:Record<string,number>={};
+    const r=await db.reelEvent.groupBy({by:["video","kind"],where:{shop,kind:{in:["open","add_to_cart"]},createdAt:{gte:new Date(Date.now()-7*86400000)}},_sum:{amount:true}});
+    for(const row of r)engagement[row.video]=(engagement[row.video]||0)+(row._sum.amount||0)*(row.kind==="add_to_cart"?5:1);
+  return engagement;
+}
+export async function refreshSmartPlaylists(admin:Admin,shop:string){
+  let cursor:string|null=null,refreshed=0;
+  let library:ReturnType<typeof videoView>[]|null=null, scores:Record<string,number>|null=null;
+  for(let i=0;i<4;i++){
+    const page=await listPlaylists(admin,cursor);
+    for(const entry of page.nodes){
+      const p=playlistView(entry);
+      if(p.rule==="manual")continue;
+      library??=await smartLibrary(admin);
+      if(p.rule==="trending")scores??=await trendingScores(shop);
+      const ids=smartSelect(library,normalizeRule(p.rule,p.ruleValue),scores||{});
+      if(JSON.stringify(ids)!==JSON.stringify(p.videos))await savePlaylist(admin,p.handle,p.title,ids,false,p.rule,p.ruleValue);
+      refreshed++;
+    }
+    if(!page.pageInfo.hasNextPage)return refreshed;
+    cursor=page.pageInfo.endCursor;
+  }
+  return refreshed;
+}

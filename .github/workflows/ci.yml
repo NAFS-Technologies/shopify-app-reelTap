@@ -1,39 +1,51 @@
-on: [push, pull_request]
-
-name: CI
-
+name: ReelTap CI
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main, "feat/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reeltap-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
-  CI:
-    name: Node ${{ matrix.node }} and ${{ matrix.manager }}
+  offline:
+    name: Offline logic and SQLite checks
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node: [22, 24]
-        manager: ['npm', 'yarn', 'pnpm']
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
         with:
-          node-version: ${{ matrix.node }}
-
-      - name: Install pnpm
-        if: ${{ matrix.manager == 'pnpm' }}
-        uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
+          node-version: 22
+      - run: npm run validate:offline
+      - run: python3 scripts/check-migrations.py
+  validate:
+    name: Full app build and browser checks
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: file:ci.sqlite
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
         with:
-          version: 8
-
-      - name: Install dependencies using ${{ matrix.manager }}
-        run: ${{ matrix.manager }} install
-
-      - name: Run TypeScript type checking
-        if: ${{ !startsWith(github.head_ref || github.ref_name, 'javascript') }}
-        run: npx tsc --noEmit
-
-      - name: Run ESLint
-        run: npm run lint
-
-      - name: Validate Prisma
-        run: npx prisma generate && npx prisma validate
-
-      - name: Build application
-        run: npm run build
+          node-version: 22
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npm run setup
+      - run: npm run validate:offline
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+      - run: node --check extensions/reeltap-theme/assets/reeltap.js
+      - name: Validate SQLite migrations
+        run: python3 scripts/check-migrations.py
+      - name: Install Chromium smoke-test dependencies
+        run: |
+          python3 -m venv /tmp/reeltap-browser
+          /tmp/reeltap-browser/bin/pip install playwright==1.57.0
+          /tmp/reeltap-browser/bin/python -m playwright install --with-deps chromium
+      - name: Run storefront fixture tests
+        run: /tmp/reeltap-browser/bin/python scripts/storefront-smoke.py

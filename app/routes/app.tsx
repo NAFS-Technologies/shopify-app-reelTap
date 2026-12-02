@@ -4,23 +4,32 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 
 import { authenticate } from "../shopify.server";
+import {getPricing,enforcementEnabled} from "../reeltap/pricing.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticate.admin(request);
+  const {admin,session}=await authenticate.admin(request);
+  const enforced=enforcementEnabled();
+  const pricing=enforced?await getPricing(admin,session.shop):null;
 
   // eslint-disable-next-line no-undef
-  return { apiKey: process.env.SHOPIFY_API_KEY || "" };
+  return { apiKey: process.env.SHOPIFY_API_KEY || "", enforced, pricing };
 };
 
 export default function App() {
-  const { apiKey } = useLoaderData<typeof loader>();
+  const { apiKey,enforced,pricing } = useLoaderData<typeof loader>();
 
   return (
     <AppProvider apiKey={apiKey}>
       <s-app-nav>
-        <s-link href="/app">Home</s-link>
-        <s-link href="/app/additional">Additional page</s-link>
+        <s-link href="/app">Overview</s-link>
+        <s-link href="/app/videos">Video library</s-link>
+        <s-link href="/app/playlists">Playlists</s-link>
+        <s-link href="/app/additional">Widgets</s-link>
+        <s-link href="/app/integrations">Integrations</s-link>
+        <s-link href="/app/analytics">Analytics</s-link>
+        <s-link href="/app/settings">Settings</s-link>
       </s-app-nav>
+      {enforced&&pricing?.status!=="active"&&<s-banner tone={pricing?.status==="none"?"warning":"critical"}>{pricing?.status==="none"?"Choose a ReelTap plan to add and publish videos or run new imports.":"Subscription verification is unavailable. New paid operations are paused; existing storefront content is unchanged."} <s-link href="/app/settings">Plan and billing</s-link></s-banner>}
       <Outlet />
     </AppProvider>
   );

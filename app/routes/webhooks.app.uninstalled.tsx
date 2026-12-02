@@ -1,17 +1,10 @@
-import type { ActionFunctionArgs } from "react-router";
-import { authenticate } from "../shopify.server";
-import db from "../db.server";
-
-export const action = async ({ request }: ActionFunctionArgs) => {
-  const { shop, session, topic } = await authenticate.webhook(request);
-
-  console.log(`Received ${topic} webhook for ${shop}`);
-
-  // Webhook requests can trigger multiple times and after an app has already been uninstalled.
-  // If this webhook already ran, the session may have been deleted previously.
-  if (session) {
-    await db.session.deleteMany({ where: { shop } });
-  }
-
-  return new Response();
-};
+import type {ActionFunctionArgs} from "react-router";
+import {authenticate} from "../shopify.server";
+import {disconnectTikTok} from "../reeltap/tiktok.server";
+import {removeShopData} from "../reeltap/analytics.server";
+export async function action({request}:ActionFunctionArgs){
+  const {shop}=await authenticate.webhook(request);
+  await disconnectTikTok(shop);
+  await removeShopData(shop);
+  return new Response(null,{status:200});
+}
