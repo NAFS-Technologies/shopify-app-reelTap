@@ -24,9 +24,12 @@
       {% if count >= block.settings.limit %}{% break %}{% endif %}
       {% assign count = count | plus: 1 %}
       {% assign media = entry.video_file.value %}
+      {% assign cover = entry.thumbnail.value | first %}
       <button type="button" class="rt-card" data-rt-open="{{ count | minus: 1 }}" aria-label="Watch {{ entry.title.value | escape }}">
         <span class="rt-poster">
-          {% if media.preview_image != blank %}
+          {% if cover.preview_image != blank %}
+            {{ cover.preview_image | image_url: width: 480 | image_tag: loading: 'lazy', widths: '160,240,360,480', alt: '' }}
+          {% elsif media.preview_image != blank %}
             {{ media.preview_image | image_url: width: 480 | image_tag: loading: 'lazy', widths: '160,240,360,480', alt: '' }}
           {% else %}
             <span class="rt-provider">{{ entry.platform.value | capitalize | escape }}</span>
@@ -61,6 +64,7 @@
                 <span>{{ tagged.title | escape }}</span>
               </a>
               <form data-rt-cart>
+                {% if block.settings.shop_look and tagged.available %}<label class="rt-include"><input type="checkbox" data-rt-include checked> Include in selection</label>{% endif %}
                 <label>Option
                   <select name="id" required>
                     {% for variant in tagged.variants %}
@@ -74,6 +78,8 @@
           {% else %}
             <p>No products tagged for this video.</p>
           {% endfor %}
+          {% if block.settings.shop_look and entry.products.value.size > 1 %}<button type="button" class="rt-shop-look" data-rt-shop-look>Add selected items to cart</button>{% endif %}
+          {% if entry.transcript.value != blank %}<details class="rt-transcript"><summary>Video transcript</summary><p>{{ entry.transcript.value | escape | newline_to_br }}</p></details>{% endif %}
           <a href="{{ routes.cart_url }}" class="rt-cart-link">View cart</a>
         </div>
       </template>
@@ -106,8 +112,9 @@
     {"type":"text","id":"playlist_handle","label":"Curated playlist handle"},
     {"type":"checkbox","id":"current_product_only","label":"Only videos tagged to current product","default":false},
     {"type":"select","id":"layout","label":"Layout","default":"carousel","options":[{"value":"carousel","label":"Carousel"},{"value":"gallery","label":"Gallery"},{"value":"stories","label":"Stories"},{"value":"floating","label":"Floating video"},{"value":"banner","label":"Video banner"}]},
-    {"type":"range","id":"mobile_cards","min":1,"max":4,"step":0.25,"label":"Mobile cards","default":2.25},
-    {"type":"range","id":"desktop_cards","min":2,"max":8,"step":0.25,"label":"Desktop cards","default":5.25},
+    {"type":"select","id":"mobile_cards","label":"Mobile cards","default":"2.25","options":[{"value":"1.25","label":"1.25"},{"value":"2","label":"2"},{"value":"2.25","label":"2.25"},{"value":"3.25","label":"3.25"},{"value":"4","label":"4"}]},
+    {"type":"select","id":"desktop_cards","label":"Desktop cards","default":"5.25","options":[{"value":"3.25","label":"3.25"},{"value":"4","label":"4"},{"value":"5.25","label":"5.25"},{"value":"6","label":"6"},{"value":"8","label":"8"}]},
+    {"type":"checkbox","id":"shop_look","label":"Enable add selected items","default":true},
     {"type":"range","id":"floating_bottom","min":16,"max":160,"step":8,"unit":"px","label":"Floating widget bottom offset","default":80},
     {"type":"range","id":"radius","min":0,"max":24,"step":2,"unit":"px","label":"Corner radius","default":12},
     {"type":"range","id":"limit","min":1,"max":25,"step":1,"label":"Maximum videos","default":12}

@@ -14,6 +14,7 @@ export async function action({request}:ActionFunctionArgs){
   try{
     switch(value("intent")){
       case "social":{
+        if(value("rights")!=="true")throw new Error("Confirm that you have permission to display the videos.");
         let added=0,skipped=0;const errors:string[]=[];
         for(const link of uniqueLinks(value("links"))){
           try{if(await importSocial(admin,link))added++;else skipped++;}
@@ -37,7 +38,7 @@ export default function ImportVideos(){
       <s-stack direction="block" gap="base">
         <s-text-area label="Public Instagram Reel and TikTok links (one per line, up to 25)" value={links} onInput={e=>setLinks(e.currentTarget.value)} placeholder="https://www.instagram.com/reel/…/"/>
         <s-checkbox label="I have permission to display these videos on my store." checked={rights} onChange={e=>setRights(e.currentTarget.checked)}/>
-        <s-button variant="primary" disabled={!rights||!links.trim()||social.state!=="idle"} onClick={()=>social.submit({intent:"social",links},{method:"POST"})}>Import as drafts</s-button>
+        <s-button variant="primary" disabled={!rights||!links.trim()||social.state!=="idle"} onClick={()=>social.submit({intent:"social",links,rights:String(rights)},{method:"POST"})}>Import as drafts</s-button>
         {social.data&&<s-banner tone={social.data.error?"critical":"success"}>{social.data.message}</s-banner>}
       </s-stack>
     </s-section>

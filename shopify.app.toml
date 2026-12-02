@@ -60,6 +60,14 @@ type = "single_line_text_field"
 name = "Tagged products"
 type = "list.product_reference"
 
+[metaobjects.app.reeltap_video.fields.thumbnail]
+name = "Cover image"
+type = "list.file_reference"
+
+[metaobjects.app.reeltap_video.fields.transcript]
+name = "Transcript"
+type = "multi_line_text_field"
+
 [metaobjects.app.reeltap_source]
 name = "ReelTap source"
 access.admin = "merchant_read"

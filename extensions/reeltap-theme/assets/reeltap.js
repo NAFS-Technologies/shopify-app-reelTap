@@ -36,7 +36,11 @@
       } else if (target.hasAttribute("data-rt-close")) dialog.close();
       else if (target.hasAttribute("data-rt-prev")) show(index - 1);
       else if (target.hasAttribute("data-rt-next")) show(index + 1);
-      else if (target.hasAttribute("data-rt-load")) {
+      else if (target.hasAttribute("data-rt-shop-look")) {
+        const items = [...content.querySelectorAll("[data-rt-cart]")].filter(form=>form.querySelector("[data-rt-include]")?.checked).map(form=>form.querySelector("select")).filter(select=>select.value&&!select.selectedOptions[0]?.disabled).map(select=>({id:select.value,quantity:1}));
+        if (!items.length) { status.textContent="Select at least one available product."; return; }
+        addItems(items,target);
+      } else if (target.hasAttribute("data-rt-load")) {
         const holder = target.closest(".rt-social");
         const id = holder.dataset.rtId, provider = holder.dataset.rtPlatform;
         let src;
@@ -63,17 +67,22 @@
       event.preventDefault();
       const button = form.querySelector("button"), select = form.querySelector("select");
       if (button.disabled || !select.value || select.selectedOptions[0]?.disabled) return;
-      button.disabled = true; status.textContent = "Adding to cart…";
+      await addItems([{id:select.value,quantity:1}],button);
+    });
+    let adding = false;
+    async function addItems(items,button) {
+      if(adding)return;
+      adding=true; button.disabled = true; status.textContent = "Adding to cart…";
       try {
         const rootUrl = window.Shopify?.routes?.root || "/";
-        const res = await fetch(rootUrl + "cart/add.js", {method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({items:[{id:select.value,quantity:1}]})});
+        const res = await fetch(rootUrl + "cart/add.js", {method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({items})});
         if (!res.ok) throw new Error("Cart request failed");
         const cart = await fetch(rootUrl + "cart.js").then(r => r.ok ? r.json() : null).catch(() => null);
         document.dispatchEvent(new CustomEvent("reeltap:cart-updated",{detail:{cart}}));
         status.textContent = "Added to cart. Continue watching or view your cart.";
       } catch { status.textContent = "Could not add to cart. Check availability or try again."; }
-      finally { button.disabled = false; }
-    });
+      finally { button.disabled = false; adding=false; }
+    }
     root.addEventListener("reeltap:dispose", () => { if(dialog.open) dialog.close(); });
   }
   function init(scope = document) { scope.querySelectorAll("[data-reeltap]").forEach(setup); }

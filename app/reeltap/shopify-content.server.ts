@@ -68,7 +68,7 @@ export async function importFile(admin: Admin, id: string, title: string) {
   await create(admin,VIDEO,handle,{title:title.trim().replace(/\s+/g," ").slice(0,120)||"Shopify video",platform:"shopify",video_file:id,external_id:id},true);
   return true;
 }
-export async function updateVideo(admin:Admin,handle:string,title:string,playlist:string,products:string[],publish:boolean) {
+export async function updateVideo(admin:Admin,handle:string,title:string,playlist:string,products:string[],publish:boolean,thumbnail:string,transcript:string) {
   const entry=await find(admin,VIDEO,handle);
   if(!entry)throw new Error("Video no longer exists.");
   title=title.trim();playlist=playlist.trim();
@@ -79,9 +79,15 @@ export async function updateVideo(admin:Admin,handle:string,title:string,playlis
     const data=await gql<{nodes:({id:string;__typename:string}|null)[]}>(admin,"query ReelTapProducts($ids:[ID!]!){nodes(ids:$ids){__typename id}}",{ids});
     if(data.nodes.length!==ids.length||data.nodes.some(n=>n?.__typename!=="Product"))throw new Error("One or more products are unavailable.");
   }
+  if(transcript.length>8000)throw new Error("Transcript must be 8,000 characters or fewer.");
+  if(thumbnail){
+    if(!/^gid:\/\/shopify\/MediaImage\/\d+$/.test(thumbnail))throw new Error("Select a Shopify image.");
+    const result=await gql<{node:{__typename:string;fileStatus:string}|null}>(admin,"query ReelTapThumbnail($id:ID!){node(id:$id){__typename ... on MediaImage{fileStatus}}}",{id:thumbnail});
+    if(result.node?.__typename!=="MediaImage"||result.node.fileStatus!=="READY")throw new Error("Thumbnail is unavailable.");
+  }
   const data=await gql<{metaobjectUpdate:Mutation}>(admin,
     "mutation ReelTapUpdate($id:ID!,$input:MetaobjectUpdateInput!){metaobjectUpdate(id:$id,metaobject:$input){metaobject{id} userErrors{message}}}",
-    {id:entry.id,input:{fields:asFields({title,playlist,products:JSON.stringify(ids)}),capabilities:{publishable:{status:publish?"ACTIVE":"DRAFT"}}}});
+    {id:entry.id,input:{fields:asFields({title,playlist,products:JSON.stringify(ids),thumbnail:JSON.stringify(thumbnail?[thumbnail]:[]),transcript:transcript.trim()}),capabilities:{publishable:{status:publish?"ACTIVE":"DRAFT"}}}});
   return check(data.metaobjectUpdate);
 }
 export async function deleteVideo(admin:Admin,handle:string){
@@ -94,7 +100,7 @@ export async function deleteVideo(admin:Admin,handle:string){
 export function videoView(entry:Entry){
   let products:string[]=[];
   try{const parsed:unknown=JSON.parse(getField(entry,"products")||"[]");if(Array.isArray(parsed))products=parsed.filter((p):p is string=>typeof p==="string");}catch{/* corrupted references can be replaced */}
-  return {id:entry.id,handle:entry.handle,title:getField(entry,"title"),platform:getField(entry,"platform"),permalink:getField(entry,"permalink"),playlist:getField(entry,"playlist"),products,published:entry.capabilities.publishable?.status==="ACTIVE"};
+  return {id:entry.id,handle:entry.handle,title:getField(entry,"title"),platform:getField(entry,"platform"),permalink:getField(entry,"permalink"),playlist:getField(entry,"playlist"),products,thumbnail:getThumbnail(entry),transcript:getField(entry,"transcript"),published:entry.capabilities.publishable?.status==="ACTIVE"};
 }
 export const instagramConfigured=()=>Boolean(process.env.META_IG_ID&&process.env.META_ACCESS_TOKEN&&/^v\d+\.\d+$/.test(process.env.META_GRAPH_VERSION||""));
 export async function saveSource(admin:Admin,raw:string){
@@ -161,4 +167,13 @@ export async function deletePlaylist(admin:Admin,handle:string){
   if(!entry)return;
   const data=await gql<{metaobjectDelete:{userErrors:{message:string}[]}}>(admin,"mutation ReelTapPlaylistDelete($id:ID!){metaobjectDelete(id:$id){userErrors{message}}}",{id:entry.id});
   if(data.metaobjectDelete.userErrors.length)throw new Error("Could not remove playlist.");
+}
+
+function getThumbnail(entry:Entry){
+  try{const list:unknown=JSON.parse(getField(entry,"thumbnail")||"[]");return Array.isArray(list)&&typeof list[0]==="string"?list[0]:"";}catch{return "";}
+}
+export async function listImages(admin:Admin){
+  const data=await gql<{files:Page<{id:string;alt:string|null;fileStatus:string;__typename:string;image?:{url:string}|null}>}>(admin,
+    "query ReelTapImages{files(first:50,query:\"media_type:IMAGE\",sortKey:CREATED_AT,reverse:true){nodes{__typename id alt fileStatus ... on MediaImage{image{url}}} pageInfo{hasNextPage endCursor}}}");
+  return data.files.nodes.filter(f=>f.__typename==="MediaImage"&&f.fileStatus==="READY");
 }
