@@ -6,7 +6,7 @@
 {% endif %}
 {% assign playlist = block.settings.playlist | strip | downcase %}
 {% assign count = 0 %}
-<div class="rt-widget rt-{{ block.settings.layout }}" data-reeltap data-rt-layout="{{ block.settings.layout }}" data-rt-widget="{{ block.id | escape }}" style="--rt-radius: {{ block.settings.radius }}px; --rt-mobile: {{ block.settings.mobile_cards }}; --rt-desktop: {{ block.settings.desktop_cards }}; --rt-bottom: {{ block.settings.floating_bottom }}px;" {{ block.shopify_attributes }}>
+<div class="rt-widget rt-{{ block.settings.layout }}" data-reeltap data-rt-tracking="{% if app.metafields.reeltap.tracking_enabled.value == true %}true{% else %}false{% endif %}" data-rt-layout="{{ block.settings.layout }}" data-rt-widget="{{ block.id | escape }}" style="--rt-radius: {{ block.settings.radius }}px; --rt-mobile: {{ block.settings.mobile_cards }}; --rt-desktop: {{ block.settings.desktop_cards }}; --rt-bottom: {{ block.settings.floating_bottom }}px;" {{ block.shopify_attributes }}>
   <h2>{{ block.settings.heading | escape }}</h2>
   <div class="rt-track">
     {% for entry in entries limit: 50 %}

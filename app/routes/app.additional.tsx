@@ -1,6 +1,16 @@
+import type {LoaderFunctionArgs} from "react-router";
+import {useLoaderData} from "react-router";
+import {authenticate} from "../shopify.server";
+export async function loader({request}:LoaderFunctionArgs){
+  const {session}=await authenticate.admin(request);
+  const key=process.env.SHOPIFY_API_KEY;
+  return {editor:key?"https://"+session.shop+"/admin/themes/current/editor?template=index&addAppBlockId="+encodeURIComponent(key+"/watch-shop")+"&target=newAppsSection":null};
+}
 export default function Widgets(){
+  const {editor}=useLoaderData<typeof loader>();
   return <s-page heading="Storefront widgets">
     <s-section heading="Publish ReelTap to your theme">
+      {editor&&<s-button variant="primary" href={editor} target="_blank">Add Watch &amp; Shop to home page</s-button>}
       <s-ordered-list>
         <s-list-item>Publish at least one tagged video in Video library.</s-list-item>
         <s-list-item>Open Online Store → Themes → Customize.</s-list-item>

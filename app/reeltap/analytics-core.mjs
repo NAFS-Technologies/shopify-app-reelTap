@@ -15,11 +15,14 @@ function micros(value){
   const [whole,frac=""]=text.split(".");
   return BigInt(whole)*1000000n+BigInt(frac.padEnd(6,"0"));
 }
+export function hasTaggedLine(order){
+  return Boolean(Array.isArray(order?.line_items)&&order.line_items.some(line=>Array.isArray(line?.properties)&&validHandle(line.properties.find(p=>p?.name==="_reeltap_video")?.value)&&validWidget(line.properties.find(p=>p?.name==="_reeltap_widget")?.value)));
+}
 export function taggedLines(order){
   if(!order||!Array.isArray(order.line_items)||! /^[A-Z]{3}$/.test(order.currency||""))return [];
   const groups=new Map();
   for(const line of order.line_items){
-    if(!Array.isArray(line.properties))continue;
+    if(!Array.isArray(line?.properties))continue;
     const video=line.properties.find(p=>p?.name==="_reeltap_video")?.value;
     const widget=line.properties.find(p=>p?.name==="_reeltap_widget")?.value;
     if(!validHandle(video)||!validWidget(widget))continue;

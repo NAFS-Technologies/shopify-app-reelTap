@@ -24,9 +24,9 @@ export default function Analytics(){
   const format=(rows:{id:string;currency:string;amount:number}[],id:string)=>rows.filter(r=>r.id===id).map(r=>r.amount.toLocaleString(undefined,{style:"currency",currency:r.currency})).join(" · ")||"—";
   return <s-page heading="Analytics">
     <s-section heading="Tracking">
-      <s-paragraph>Video engagement is captured by the ReelTap Shopify web pixel only when analytics consent is available. Order attribution uses tagged cart lines in paid order webhooks, not view-through estimates.</s-paragraph>
+      <s-paragraph>When tracking is enabled, engagement is collected through Shopify’s analytics-consent gate. Cart-line attribution requires both analytics and marketing processing permission and is estimated from authenticated order webhooks. Disabling tracking stops new attribution, while previously attributed orders can still be reconciled.</s-paragraph>
       <s-stack direction="inline" gap="base"><s-badge tone={pixel.enabled&&pixel.configured?"success":"neutral"}>{pixel.enabled&&pixel.configured?"Pixel active":"Pixel inactive or setup required"}</s-badge>
-        <s-button disabled={f.state!=="idle"||!pixel.available} onClick={()=>f.submit({intent:pixel.enabled&&pixel.configured?"disable":"enable"},{method:"POST"})}>{pixel.enabled&&pixel.configured?"Disable pixel":"Enable or repair pixel"}</s-button>
+        <s-button disabled={f.state!=="idle"||!pixel.available} onClick={()=>f.submit({intent:pixel.configured?"disable":"enable"},{method:"POST"})}>{pixel.configured?"Disable tracking":"Enable or repair tracking"}</s-button>
       </s-stack>
       {!pixel.available&&<s-banner tone="warning">Pixel status unavailable. Check Shopify extension deployment and access scopes.</s-banner>}
       {f.data&&<s-banner tone={f.data.error?"critical":"success"}>{f.data.message}</s-banner>}

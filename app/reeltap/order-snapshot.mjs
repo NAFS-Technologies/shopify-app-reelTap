@@ -6,10 +6,10 @@ export function snapshotDecision(payload,existing,now=Date.now()){
   if(existing?.redacted||existing?.cancelled)return "ignore";
   if(existing?.sourceUpdatedAt&&updated<=new Date(existing.sourceUpdatedAt).getTime())return "ignore";
   if(payload.cancelled_at||payload.financial_status==="voided")return "cancel";
-  if(payload.financial_status==="refunded")return existing?"clear":"ignore";
+  if(payload.financial_status==="refunded")return "clear";
   // A paid order can later become partially refunded or have a balance due after an edit.
   // Do not create attribution for an order that has never been paid.
-  if(payload.financial_status==="paid"||(existing&&["partially_refunded","partially_paid","pending"].includes(payload.financial_status)))return "replace";
+  if(["paid","partially_refunded"].includes(payload.financial_status)||(existing&&["partially_paid","pending"].includes(payload.financial_status)))return "replace";
   return "ignore";
 }
 // Shopify discounts apply to original line quantities, including removed units.

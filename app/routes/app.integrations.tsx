@@ -48,7 +48,7 @@ export default function Integrations(){
       <s-stack direction="block" gap="base">
         {!tiktok.configured&&<s-banner tone="info">Automatic TikTok sync is not configured. Manual video imports remain available.</s-banner>}
         {tiktok.connected&&<s-badge tone={tiktok.expired?"warning":"success"}>{tiktok.expired?"Reconnect required":"Connected"}</s-badge>}
-        {tiktok.pending&&<s-banner tone="warning">An account has been authorized. Confirm that you intended to connect this account before ReelTap imports videos.</s-banner>}
+        {tiktok.pending&&<s-banner tone="warning">An account has been authorized{tiktok.accountName?" ("+tiktok.accountName+")":""}. Confirm that you intended to connect this account before ReelTap imports videos.</s-banner>}
         {tiktok.lastSync&&<s-paragraph>Last successful import: {new Date(tiktok.lastSync).toLocaleString()}</s-paragraph>}
         <s-stack direction="inline" gap="base">
           {!tiktok.connected&&!tiktok.pending&&<s-button variant="primary" disabled={!tiktok.configured||f.state!=="idle"} onClick={()=>f.submit({intent:"tiktok-start"},{method:"POST"})}>Prepare connection</s-button>}

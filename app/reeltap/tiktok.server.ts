@@ -55,8 +55,10 @@ export async function confirmTikTok(shop:string){
   if(!r.count)throw new Error("No pending connection. Authorize TikTok first.");
 }
 export async function tiktokStatus(shop:string){
-  const row=await db.reelTikTok.findUnique({where:{shop},select:{confirmed:true,refreshExpiresAt:true,lastSync:true}});
-  return {configured:tiktokConfigured(),connected:Boolean(row?.confirmed),pending:Boolean(row&&!row.confirmed),expired:Boolean(row&&row.refreshExpiresAt<new Date()),lastSync:row?.lastSync?.toISOString()||null};
+  const row=await db.reelTikTok.findUnique({where:{shop},select:{confirmed:true,refreshExpiresAt:true,lastSync:true,account:true}});
+  let accountName:string|null=null;
+  if(row&&tiktokConfigured()&&!row.confirmed){try{const access=await accessToken(shop,true);const r=await fetch("https://open.tiktokapis.com/v2/user/info/?fields=display_name",{headers:{Authorization:"Bearer "+access},signal:AbortSignal.timeout(5000),redirect:"error"});const data=await r.json() as {data?:{user?:{display_name?:string}}};if(r.ok)accountName=data.data?.user?.display_name||null;}catch{/* show pending connection without display name */}}
+  return {accountName,configured:tiktokConfigured(),connected:Boolean(row?.confirmed),pending:Boolean(row&&!row.confirmed),expired:Boolean(row&&row.refreshExpiresAt<new Date()),lastSync:row?.lastSync?.toISOString()||null};
 }
 async function accessToken(shop:string,allowPending=false){
   const row=await db.reelTikTok.findUnique({where:{shop}});

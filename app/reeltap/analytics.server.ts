@@ -1,11 +1,16 @@
 import {createHmac,randomBytes,timingSafeEqual} from "node:crypto";
 import db from "../db.server";
 import {gql,type Admin} from "./shopify-content.server";
-import {normalizeEvent,taggedLines} from "./analytics-core.mjs";
+import {normalizeEvent,taggedLines,hasTaggedLine} from "./analytics-core.mjs";
 import {snapshotDecision} from "./order-snapshot.mjs";
 const dayMs=86400000;
 const digest=(value:string)=>createHmac("sha256",process.env.SHOPIFY_API_SECRET||"").update(value).digest("hex");
 export const orderHash=(shop:string,id:string)=>digest(shop+":order:"+id.replace(/^gid:\/\/shopify\/Order\//,""));
+async function setStorefrontTracking(admin:Admin,enabled:boolean){
+  const data=await gql<{currentAppInstallation:{id:string}}>(admin,"query ReelTapInstallation{currentAppInstallation{id}}");
+  const result=await gql<{metafieldsSet:{userErrors:{message:string}[]}}>(admin,"mutation ReelTapTracking($input:[MetafieldsSetInput!]!){metafieldsSet(metafields:$input){userErrors{message}}}",{input:[{ownerId:data.currentAppInstallation.id,namespace:"reeltap",key:"tracking_enabled",type:"boolean",value:String(enabled)}]});
+  if(result.metafieldsSet.userErrors.length)throw new Error("Could not update storefront tracking configuration.");
+}
 export async function pixelStatus(admin:Admin,shop:string){
   const data=await gql<{webPixel:{id:string}|null}>(admin,"query ReelTapPixel{webPixel{id}}").catch(()=>null);
   return {enabled:Boolean(data?.webPixel),configured:Boolean(await db.reelPixel.findUnique({where:{shop}})),available:true};
@@ -21,8 +26,12 @@ export async function enablePixel(admin:Admin,shop:string){
     :await gql<{webPixelCreate:{webPixel:{id:string}|null;userErrors:{message:string}[]}}>(admin,"mutation CreatePixel($pixel:WebPixelInput!){webPixelCreate(webPixel:$pixel){webPixel{id} userErrors{message}}}",{pixel:{settings}}).then(r=>r.webPixelCreate);
   if(data.userErrors.length||!data.webPixel)throw new Error("Pixel could not be activated. Deploy the extension and approve pixel permissions.");
   await db.reelPixel.upsert({where:{shop},create:{shop,keyHash:digest(key)},update:{keyHash:digest(key)}});
+  try{await setStorefrontTracking(admin,true);}catch(error){await db.reelPixel.deleteMany({where:{shop}});throw error;}
 }
 export async function disablePixel(admin:Admin,shop:string){
+  // Stop ingestion even if the remote pixel or cached storefront takes time to update.
+  await db.reelPixel.deleteMany({where:{shop}});
+  await setStorefrontTracking(admin,false);
   const existing=await gql<{webPixel:{id:string}|null}>(admin,"query ReelTapPixel{webPixel{id}}");
   if(existing.webPixel){
     const r=await gql<{webPixelDelete:{userErrors:{message:string}[]}}>(admin,"mutation DeletePixel($id:ID!){webPixelDelete(id:$id){userErrors{message}}}",{id:existing.webPixel.id});
@@ -58,7 +67,7 @@ export async function reconcileOrder(shop:string,payload:OrderPayload){
   const hash=orderHash(shop,id);
   await db.$transaction(async tx=>{
     const existing=await tx.reelOrder.findUnique({where:{id:hash}});
-    if(!existing&&!lines.length)return;
+    if(!existing&&(!hasTaggedLine(payload)||!await tx.reelPixel.findUnique({where:{shop}})))return;
     const decision=snapshotDecision(payload,existing);
     if(decision==="ignore")return;
     const sourceUpdatedAt=new Date(payload.updated_at!);
@@ -72,7 +81,7 @@ export async function reconcileOrder(shop:string,payload:OrderPayload){
 export async function cancelOrder(shop:string,payload:OrderPayload){
   const id=idFor(payload);if(!id||payload.test)return;
   const hash=orderHash(shop,id);
-  if(!taggedLines(payload).length&&!await db.reelOrder.findUnique({where:{id:hash}}))return;
+  if(!hasTaggedLine(payload)&&!await db.reelOrder.findUnique({where:{id:hash}}))return;
   if(!await db.session.findFirst({where:{shop,isOnline:false},select:{id:true}}))return;
   await db.$transaction(async tx=>{
     await tx.reelOrder.upsert({where:{id:hash},create:{id:hash,shop,cancelled:true},update:{cancelled:true}});

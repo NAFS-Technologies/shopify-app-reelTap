@@ -2,7 +2,19 @@
   if (window.__reeltapInitialized) return;
   window.__reeltapInitialized = true;
   const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let activeDialog = null, savedOverflow = "", sharedOpened=false;
+  let activeDialog = null, savedOverflow = "", sharedOpened=false, privacyRequested=false;
+  const permission=(purpose)=>{
+    try{
+      const privacy=window.Shopify?.customerPrivacy;
+      return purpose==="attribution"?privacy?.analyticsProcessingAllowed()===true&&privacy?.marketingAllowed()===true:privacy?.analyticsProcessingAllowed()===true;
+    }catch{return false;}
+  };
+  function loadPrivacy(){
+    if(privacyRequested||window.Shopify?.customerPrivacy)return;
+    if(typeof window.Shopify?.loadFeatures!=="function")return;
+    privacyRequested=true;
+    try{window.Shopify.loadFeatures([{name:"consent-tracking-api",version:"1.0"}],error=>{if(error)privacyRequested=false;});}catch{privacyRequested=false;}
+  }
   function setup(root) {
     if (root.dataset.rtReady) return;
     const dialog = root.querySelector("dialog");
@@ -14,9 +26,10 @@
     const prev = dialog.querySelector("[data-rt-prev]");
     const next = dialog.querySelector("[data-rt-next]");
     let index = 0, trigger = null, touch = null, flushWatch = () => {}, disposeProvider=()=>{};
-    const widget = root.dataset.rtWidget;
+    const widget = root.dataset.rtWidget,tracking=root.dataset.rtTracking==="true";
+    if(tracking)loadPrivacy();
     const emit = (kind,video=slides[index]?.dataset.rtVideo,amount=1) => {
-      try { if(widget&&video)window.Shopify?.analytics?.publish("reeltap:interaction",{kind,video,widget,amount}); } catch { /* non-blocking */ }
+      try { if(tracking&&permission("analytics")&&widget&&video)Promise.resolve(window.Shopify?.analytics?.publish("reeltap:interaction",{kind,video,widget,amount})).catch(()=>{}); } catch { /* non-blocking */ }
     };
     if("IntersectionObserver" in window){
       const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){emit("impression",entry.target.dataset.rtVideo);observer.unobserve(entry.target);}}},{threshold:.5});
@@ -97,7 +110,7 @@
         }
       }
     });
-    dialog.addEventListener("close", () => { clear(); if (activeDialog === dialog) { document.documentElement.style.overflow = savedOverflow; activeDialog = null; } if (!activeDialog&&trigger?.isConnected) trigger.focus(); });
+    dialog.addEventListener("close", () => { if(dialog.open)return; clear(); if (activeDialog === dialog) { document.documentElement.style.overflow = savedOverflow; activeDialog = null; } if (!activeDialog&&trigger?.isConnected) trigger.focus(); });
     dialog.addEventListener("keydown", event => {
       if (event.target.matches("input,select,textarea,video,iframe")) return;
       if (event.key === "ArrowLeft" || event.key === "ArrowUp") { event.preventDefault(); show(index - 1); }
@@ -119,7 +132,7 @@
       if(adding)return;
       adding=true; button.disabled = true; status.textContent = "Adding to cart…";
       const videoId=slides[index]?.dataset.rtVideo;
-      const tagged=items.map(item=>({...item,properties:{_reeltap_video:videoId,_reeltap_widget:widget}}));
+      const tagged=tracking&&permission("attribution")&&videoId&&widget?items.map(item=>({...item,properties:{_reeltap_video:videoId,_reeltap_widget:widget}})):items;
       try {
         const rootUrl = window.Shopify?.routes?.root || "/";
         const res = await fetch(rootUrl + "cart/add.js", {method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({items:tagged,sections:["cart-drawer","cart-icon-bubble"],sections_url:location.pathname})});
