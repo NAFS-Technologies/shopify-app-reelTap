@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   offline:
-    name: Offline logic and SQLite checks
+    name: Offline tests and configuration checks
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -21,13 +21,12 @@ jobs:
         with:
           node-version: 22
       - run: npm run validate:offline
-      - run: python3 scripts/check-migrations.py
-  validate:
-    name: Full app build and browser checks
+  build:
+    name: Dependency-backed application build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       DATABASE_URL: file:ci.sqlite
-    timeout-minutes: 15
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
@@ -35,17 +34,17 @@ jobs:
           node-version: 22
       - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
       - run: npm run setup
-      - run: npm run validate:offline
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
-      - run: node --check extensions/reeltap-theme/assets/reeltap.js
-      - name: Validate SQLite migrations
-        run: python3 scripts/check-migrations.py
-      - name: Install Chromium smoke-test dependencies
-        run: |
+  browser:
+    name: Storefront browser fixture tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+      - run: |
           python3 -m venv /tmp/reeltap-browser
           /tmp/reeltap-browser/bin/pip install playwright==1.57.0
           /tmp/reeltap-browser/bin/python -m playwright install --with-deps chromium
-      - name: Run storefront fixture tests
-        run: /tmp/reeltap-browser/bin/python scripts/storefront-smoke.py
+          /tmp/reeltap-browser/bin/python scripts/storefront-smoke.py

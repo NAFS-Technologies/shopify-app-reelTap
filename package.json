@@ -20,8 +20,9 @@
     "typecheck": "react-router typegen && tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
     "sync": "node scripts/sync.mjs",
-    "validate:offline": "node --test tests/*.test.mjs && node --check extensions/reeltap-theme/assets/reeltap.js && node --check scripts/sync.mjs",
-    "preflight": "node scripts/release-preflight.mjs"
+    "validate:offline": "node --test tests/*.test.mjs && node --check extensions/reeltap-theme/assets/reeltap.js && node --check extensions/reeltap-pixel/src/index.js && node --check scripts/sync.mjs && python3 scripts/check-config.py && python3 scripts/check-migrations.py",
+    "preflight": "node scripts/release-preflight.mjs",
+    "validate:shopify": "shopify app config validate && shopify app build"
   },
   "type": "module",
   "engines": {
