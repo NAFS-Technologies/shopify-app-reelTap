@@ -2,7 +2,7 @@
   if (window.__reeltapInitialized) return;
   window.__reeltapInitialized = true;
   const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let activeDialog = null, savedOverflow = "";
+  let activeDialog = null, savedOverflow = "", sharedOpened=false;
   function setup(root) {
     if (root.dataset.rtReady) return;
     const dialog = root.querySelector("dialog");
@@ -13,7 +13,7 @@
     const status = dialog.querySelector("[data-rt-status]");
     const prev = dialog.querySelector("[data-rt-prev]");
     const next = dialog.querySelector("[data-rt-next]");
-    let index = 0, trigger = null, touch = null, flushWatch = () => {};
+    let index = 0, trigger = null, touch = null, flushWatch = () => {}, disposeProvider=()=>{};
     const widget = root.dataset.rtWidget;
     const emit = (kind,video=slides[index]?.dataset.rtVideo,amount=1) => {
       try { if(widget&&video)window.Shopify?.analytics?.publish("reeltap:interaction",{kind,video,widget,amount}); } catch { /* non-blocking */ }
@@ -23,7 +23,7 @@
       root.querySelectorAll("[data-rt-open]").forEach(card=>observer.observe(card));
       root.addEventListener("reeltap:dispose",()=>observer.disconnect(),{once:true});
     }
-    const clear = () => { flushWatch(); flushWatch=()=>{}; content.querySelectorAll("video").forEach(v => v.pause()); content.replaceChildren(); };
+    const clear = () => { disposeProvider();disposeProvider=()=>{};flushWatch(); flushWatch=()=>{}; content.querySelectorAll("video").forEach(v => v.pause()); content.replaceChildren(); };
     function show(i) {
       if (i < 0 || i >= slides.length) return;
       clear(); index = i; status.textContent = ""; emit("open");
@@ -40,8 +40,8 @@
           try{const track=video.addTextTrack("captions","Captions");track.mode="hidden";for(const cue of captions)track.addCue(new VTTCue(cue.start,cue.end,cue.text));const toggle=document.createElement("button");toggle.type="button";toggle.className="rt-cc";toggle.textContent="CC";toggle.setAttribute("aria-label","Toggle captions");toggle.setAttribute("aria-pressed","false");toggle.addEventListener("click",()=>{track.mode=track.mode==="showing"?"hidden":"showing";toggle.setAttribute("aria-pressed",String(track.mode==="showing"));});media.append(toggle);}catch{}
         }
         const markers=timing.map(cue=>{const product=[...content.querySelectorAll("[data-rt-product]")].find(p=>p.dataset.rtProduct===cue.product);if(!product)return null;const button=document.createElement("button");button.type="button";button.className="rt-hotspot";button.textContent="+";button.hidden=true;button.setAttribute("aria-label","Shop "+(product.querySelector("a")?.textContent||"product").trim());button.style.left=cue.x+"%";button.style.top=cue.y+"%";button.addEventListener("click",()=>{product.querySelector("a")?.focus();product.scrollIntoView({block:"nearest"});emit("product_click",videoId);});media.append(button);return {cue,button,product};}).filter(Boolean);
-        const updateCues=()=>{for(const m of markers){const visible=video.currentTime>=m.cue.start&&video.currentTime<m.cue.end;m.button.hidden=!visible&&document.activeElement!==m.button;}for(const product of content.querySelectorAll("[data-rt-product]"))product.classList.toggle("rt-highlight",markers.some(m=>m.product===product&&!m.button.hidden));};
-        video.addEventListener("timeupdate",updateCues);updateCues();
+        const updateCues=()=>{const bounds=video.getBoundingClientRect(),outer=media.getBoundingClientRect(),ratio=video.videoWidth&&video.videoHeight?Math.min(bounds.width/video.videoWidth,bounds.height/video.videoHeight):0;for(const m of markers){if(ratio){const width=video.videoWidth*ratio,height=video.videoHeight*ratio;m.button.style.left=(bounds.left-outer.left+(bounds.width-width)/2+width*m.cue.x/100)+"px";m.button.style.top=(bounds.top-outer.top+(bounds.height-height)/2+height*m.cue.y/100)+"px";}const visible=video.currentTime>=m.cue.start&&video.currentTime<m.cue.end;m.button.hidden=!visible&&document.activeElement!==m.button;}for(const product of content.querySelectorAll("[data-rt-product]"))product.classList.toggle("rt-highlight",markers.some(m=>m.product===product&&!m.button.hidden));};
+        video.addEventListener("timeupdate",updateCues);video.addEventListener("loadedmetadata",updateCues);updateCues();
         let last=video.currentTime, seconds=0, started=false,completed=false;
         video.addEventListener("play",()=>{if(!started){emit("play",videoId);started=true;}last=video.currentTime;});
         video.addEventListener("seeking",()=>{last=video.currentTime;});
@@ -76,14 +76,28 @@
         const id = holder.dataset.rtId, provider = holder.dataset.rtPlatform;
         let src;
         if (provider === "instagram" && /^[A-Za-z0-9_-]{3,64}$/.test(id)) src = "https://www.instagram.com/reel/" + id + "/embed/";
-        if (provider === "tiktok" && /^\d{5,25}$/.test(id)) src = "https://www.tiktok.com/player/v1/" + id + "?autoplay=" + (reduced() ? 0 : 1) + "&loop=1";
+        if (provider === "tiktok" && /^\d{5,25}$/.test(id)) src = "https://www.tiktok.com/player/v1/" + id + "?autoplay=0&loop=0&rel=0";
         if (!src) { status.textContent = "Video unavailable. Open the original link."; return; }
         const iframe = document.createElement("iframe");
         iframe.src = src; iframe.title = provider + " video"; iframe.allow = "autoplay; fullscreen; encrypted-media"; iframe.allowFullscreen = true; iframe.referrerPolicy = "strict-origin-when-cross-origin";
         target.replaceWith(iframe); iframe.focus();
+        if(provider==="tiktok"){
+          const videoId=slides[index].dataset.rtVideo,origin="https://www.tiktok.com",send=type=>iframe.contentWindow?.postMessage({type,"x-tiktok-player":true},origin);
+          let playing=false,started=false,complete=false,last=0,seconds=0;
+          const message=e=>{
+            if(e.origin!==origin||e.source!==iframe.contentWindow||!e.data||e.data["x-tiktok-player"]!==true)return;
+            const {type,value}=e.data;
+            if(type==="onPlayerReady"){if(!reduced()){send("mute");send("play");}}
+            else if(type==="onStateChange"){playing=value===1;if(playing&&!started){started=true;emit("play",videoId);}if(value===0&&!complete){complete=true;emit("complete",videoId);}}
+            else if(type==="onCurrentTime"&&Number.isFinite(value?.currentTime)){const diff=value.currentTime-last;if(playing&&diff>0&&diff<2)seconds+=diff;last=value.currentTime;if(seconds>=30){emit("watch",videoId,Math.floor(seconds));seconds=0;}}
+            else if(type==="onPlayerError")status.textContent="TikTok could not play this video. Use the original video link.";
+          };
+          window.addEventListener("message",message);
+          disposeProvider=()=>{window.removeEventListener("message",message);if(seconds>=1)emit("watch",videoId,Math.min(300,Math.floor(seconds)));send("pause");};
+        }
       }
     });
-    dialog.addEventListener("close", () => { clear(); if (activeDialog === dialog) { document.documentElement.style.overflow = savedOverflow; activeDialog = null; } if (trigger?.isConnected) trigger.focus(); });
+    dialog.addEventListener("close", () => { clear(); if (activeDialog === dialog) { document.documentElement.style.overflow = savedOverflow; activeDialog = null; } if (!activeDialog&&trigger?.isConnected) trigger.focus(); });
     dialog.addEventListener("keydown", event => {
       if (event.target.matches("input,select,textarea,video,iframe")) return;
       if (event.key === "ArrowLeft" || event.key === "ArrowUp") { event.preventDefault(); show(index - 1); }
@@ -115,16 +129,16 @@
         const cart = await fetch(rootUrl + "cart.js").then(r => r.ok ? r.json() : null).catch(() => null);
         document.dispatchEvent(new CustomEvent("reeltap:cart-updated",{detail:{cart,sections:added?.sections||{}}}));
         emit("add_to_cart",videoId,items.length);
-        status.textContent = "Added to cart. Continue watching or view your cart.";
+        status.textContent = "Added to cart"+(cart&&Number.isFinite(cart.item_count)?" · "+cart.item_count+" items in cart":"")+". Continue watching or view your cart.";
       } catch { status.textContent = "Could not add to cart. Check availability or try again."; }
       finally { button.disabled = false; adding=false; }
     }
     root.addEventListener("reeltap:dispose", () => { if(dialog.open) dialog.close(); });
-    if(root.dataset.rtLayout==="feed"){const id=new URL(location.href).searchParams.get("reeltap");const card=[...root.querySelectorAll("[data-rt-open]")].find(c=>c.dataset.rtVideo===id);if(card)card.scrollIntoView({block:"center"});}
+    if(!sharedOpened&&!window.Shopify?.designMode){const id=new URL(location.href).searchParams.get("reeltap");const card=[...root.querySelectorAll("[data-rt-open]")].find(c=>c.dataset.rtVideo===id);if(card){sharedOpened=true;card.click();}}
   }
   function init(scope = document) { scope.querySelectorAll("[data-reeltap]").forEach(setup); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => init(), {once:true}); else init();
   document.addEventListener("shopify:section:load", event => init(event.target));
   document.addEventListener("shopify:section:unload", event => event.target.querySelectorAll("[data-reeltap]").forEach(root => root.dispatchEvent(new Event("reeltap:dispose"))));
-  document.addEventListener("visibilitychange", () => { if (document.hidden && activeDialog) { activeDialog.querySelectorAll("video").forEach(v => v.pause()); activeDialog.querySelectorAll("iframe").forEach(frame => { const button = document.createElement("button"); button.type="button"; button.dataset.rtLoad=""; button.textContent="Load video"; frame.replaceWith(button); }); } });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && activeDialog) { activeDialog.querySelectorAll("video").forEach(v => v.pause()); activeDialog.querySelectorAll("iframe").forEach(frame => { if(frame.src.startsWith("https://www.tiktok.com/"))frame.contentWindow?.postMessage({type:"pause","x-tiktok-player":true},"https://www.tiktok.com");else { const button = document.createElement("button"); button.type="button"; button.dataset.rtLoad=""; button.textContent="Load video"; frame.replaceWith(button); } }); } });
 })();

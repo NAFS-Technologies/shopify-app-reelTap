@@ -48,6 +48,7 @@ type OrderPayload={id?:string|number;admin_graphql_api_id?:string;cancelled_at?:
 export async function recordPaid(shop:string,payload:OrderPayload){
   const id=payload.admin_graphql_api_id||String(payload.id||"");
   if(!id||payload.test||payload.cancelled_at||payload.financial_status!=="paid")return;
+  if(!await db.session.findFirst({where:{shop,isOnline:false},select:{id:true}}))return;
   const lines=taggedLines(payload);
   if(!lines.length)return;
   const hash=orderHash(shop,id);
@@ -60,8 +61,10 @@ export async function recordPaid(shop:string,payload:OrderPayload){
   });
 }
 export async function cancelOrder(shop:string,payload:OrderPayload){
-  const id=payload.admin_graphql_api_id||String(payload.id||"");if(!id)return;
+  const id=payload.admin_graphql_api_id||String(payload.id||"");if(!id||payload.test)return;
   const hash=orderHash(shop,id);
+  if(!taggedLines(payload).length&&!await db.reelOrder.findUnique({where:{id:hash}}))return;
+  if(!await db.session.findFirst({where:{shop,isOnline:false},select:{id:true}}))return;
   await db.$transaction(async tx=>{
     await tx.reelOrder.upsert({where:{id:hash},create:{id:hash,shop,cancelled:true},update:{cancelled:true}});
     await tx.reelSale.deleteMany({where:{orderId:hash}});
@@ -80,12 +83,14 @@ export async function prune(){
 }
 export async function report(shop:string,days:number){
   const since=new Date(Date.now()-days*dayMs);
-  const [events,byVideo,sales,orders,byWidget]=await Promise.all([
+  const [events,byVideo,sales,orders,byWidget,videoSales,widgetSales]=await Promise.all([
     db.reelEvent.groupBy({by:["kind"],where:{shop,createdAt:{gte:since}},_sum:{amount:true}}),
     db.reelEvent.groupBy({by:["video","kind"],where:{shop,createdAt:{gte:since}},_sum:{amount:true}}),
     db.reelSale.groupBy({by:["currency"],where:{shop,createdAt:{gte:since}},_sum:{amountMicros:true,quantity:true}}),
     db.reelSale.findMany({where:{shop,createdAt:{gte:since}},select:{orderId:true},distinct:["orderId"]}),
-    db.reelEvent.groupBy({by:["widget","kind"],where:{shop,createdAt:{gte:since}},_sum:{amount:true}})
+    db.reelEvent.groupBy({by:["widget","kind"],where:{shop,createdAt:{gte:since}},_sum:{amount:true}}),
+    db.reelSale.groupBy({by:["video","currency"],where:{shop,createdAt:{gte:since}},_sum:{amountMicros:true,quantity:true}}),
+    db.reelSale.groupBy({by:["widget","currency"],where:{shop,createdAt:{gte:since}},_sum:{amountMicros:true,quantity:true}})
   ]);
   const counts=Object.fromEntries(events.map(e=>[e.kind,e._sum.amount||0]));
   const summarize=(rows:{video?:string;widget?:string;kind:string;_sum:{amount:number|null}}[],key:"video"|"widget")=>{
@@ -93,5 +98,5 @@ export async function report(shop:string,days:number){
     for(const row of rows){const id=row[key]||"", item=map.get(id)||{};item[row.kind]=row._sum.amount||0;map.set(id,item);}
     return [...map.entries()].map(([id,metrics])=>({id,metrics})).sort((a,b)=>(b.metrics.add_to_cart||0)-(a.metrics.add_to_cart||0)||(b.metrics.open||0)-(a.metrics.open||0)).slice(0,50);
   };
-  return {counts,orders:orders.length,sales:sales.map(s=>({currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0})),videos:summarize(byVideo,"video"),widgets:summarize(byWidget,"widget")};
+  return {counts,orders:orders.length,sales:sales.map(s=>({currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0})),videos:summarize(byVideo,"video"),widgets:summarize(byWidget,"widget"),videoSales:videoSales.map(s=>({id:s.video,currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0})),widgetSales:widgetSales.map(s=>({id:s.widget,currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0}))};
 }

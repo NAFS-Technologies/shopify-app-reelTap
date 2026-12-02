@@ -111,6 +111,8 @@
     </dialog>
   {% elsif request.design_mode %}
     <p>Add and publish videos in ReelTap to preview this widget.</p>
+  {% else %}
+    <style>.rt-widget[data-rt-widget="{{ block.id }}"]{display:none}</style>
   {% endif %}
 </div>
 {% schema %}

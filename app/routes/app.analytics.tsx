@@ -21,6 +21,7 @@ export async function action({request}:ActionFunctionArgs){
 }
 export default function Analytics(){
   const {data,pixel,days,names}=useLoaderData<typeof loader>(),f=useFetcher<typeof action>(),c=data.counts;
+  const format=(rows:{id:string;currency:string;amount:number}[],id:string)=>rows.filter(r=>r.id===id).map(r=>r.amount.toLocaleString(undefined,{style:"currency",currency:r.currency})).join(" · ")||"—";
   return <s-page heading="Analytics">
     <s-section heading="Tracking">
       <s-paragraph>Video engagement is captured by the ReelTap Shopify web pixel only when analytics consent is available. Order attribution uses tagged cart lines in paid order webhooks, not view-through estimates.</s-paragraph>
@@ -33,7 +34,7 @@ export default function Analytics(){
     <s-section heading={"Last "+days+" days"}>
       <s-stack direction="inline" gap="base">{[7,30,90].map(d=><s-button key={d} href={"/app/analytics?days="+d} variant={days===d?"primary":"secondary"}>{d} days</s-button>)}</s-stack>
       <s-stack direction="inline" gap="base">
-        {[["Card impressions",c.impression||0],["Player opens",c.open||0],["Playback starts",c.play||0],["Completed plays",c.complete||0],["Watch seconds",c.watch||0],["Product clicks",c.product_click||0],["Items added",c.add_to_cart||0],["Checkout signals",c.checkout_started||0],["Tagged paid orders",data.orders]].map(([name,value])=><s-box key={name} padding="base" borderWidth="base" borderRadius="base"><s-text>{name}</s-text><s-heading>{Number(value).toLocaleString()}</s-heading></s-box>)}
+        {[["Card impressions",c.impression||0],["Player opens",c.open||0],["Playback starts",c.play||0],["Completed plays",c.complete||0],["Watch seconds",c.watch||0],["Product clicks",c.product_click||0],["Items added",c.add_to_cart||0],["Checkout signals",c.checkout_started||0],["Tagged paid orders",data.orders],["Playback completion %",c.play?Math.min(100,Math.round((c.complete||0)/c.play*100)):0],["Watch seconds per start",c.play?Math.round((c.watch||0)/c.play):0]].map(([name,value])=><s-box key={name} padding="base" borderWidth="base" borderRadius="base"><s-text>{name}</s-text><s-heading>{Number(value).toLocaleString()}</s-heading></s-box>)}
       </s-stack>
     </s-section>
     <s-section heading="Direct attributed merchandise">
@@ -41,10 +42,11 @@ export default function Analytics(){
       {data.sales.length?data.sales.map(s=><s-box key={s.currency} padding="base"><s-heading>{s.amount.toLocaleString(undefined,{style:"currency",currency:s.currency})}</s-heading><s-text>{s.quantity} tagged items</s-text></s-box>):<s-paragraph>No attributed paid orders recorded.</s-paragraph>}
     </s-section>
     <s-section heading="Top videos">
-      <s-table><s-table-header-row><s-table-header>Video</s-table-header><s-table-header>Opens</s-table-header><s-table-header>Plays</s-table-header><s-table-header>Items added</s-table-header></s-table-header-row><s-table-body>{data.videos.map(v=><s-table-row key={v.id}><s-table-cell>{names[v.id]||v.id}</s-table-cell><s-table-cell>{v.metrics.open||0}</s-table-cell><s-table-cell>{v.metrics.play||0}</s-table-cell><s-table-cell>{v.metrics.add_to_cart||0}</s-table-cell></s-table-row>)}</s-table-body></s-table>
+      <s-paragraph>Playback-based ratios use observed native and supported TikTok events; missing consent and provider limitations can make them incomplete.</s-paragraph>
+      <s-table><s-table-header-row><s-table-header>Video</s-table-header><s-table-header>Opens</s-table-header><s-table-header>Plays</s-table-header><s-table-header>Items added</s-table-header><s-table-header>Paid merchandise</s-table-header></s-table-header-row><s-table-body>{data.videos.map(v=><s-table-row key={v.id}><s-table-cell>{names[v.id]||v.id}</s-table-cell><s-table-cell>{v.metrics.open||0}</s-table-cell><s-table-cell>{v.metrics.play||0}</s-table-cell><s-table-cell>{v.metrics.add_to_cart||0}</s-table-cell><s-table-cell>{format(data.videoSales,v.id)}</s-table-cell></s-table-row>)}</s-table-body></s-table>
     </s-section>
     <s-section heading="Widget performance">
-      <s-table><s-table-header-row><s-table-header>Placement</s-table-header><s-table-header>Impressions</s-table-header><s-table-header>Opens</s-table-header><s-table-header>Items added</s-table-header></s-table-header-row><s-table-body>{data.widgets.map(w=><s-table-row key={w.id}><s-table-cell>{w.id}</s-table-cell><s-table-cell>{w.metrics.impression||0}</s-table-cell><s-table-cell>{w.metrics.open||0}</s-table-cell><s-table-cell>{w.metrics.add_to_cart||0}</s-table-cell></s-table-row>)}</s-table-body></s-table>
+      <s-table><s-table-header-row><s-table-header>Placement</s-table-header><s-table-header>Impressions</s-table-header><s-table-header>Opens</s-table-header><s-table-header>Items added</s-table-header></s-table-header-row><s-table-body>{data.widgets.map(w=><s-table-row key={w.id}><s-table-cell>{w.id}</s-table-cell><s-table-cell>{w.metrics.impression||0}</s-table-cell><s-table-cell>{w.metrics.open||0}</s-table-cell><s-table-cell>{w.metrics.add_to_cart||0}</s-table-cell><s-table-cell>{format(data.widgetSales,w.id)}</s-table-cell></s-table-row>)}</s-table-body></s-table>
     </s-section>
   </s-page>;
 }

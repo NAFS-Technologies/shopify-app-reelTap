@@ -1,14 +1,15 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
+import {report} from "../reeltap/analytics.server";
 import { listVideos, videoView } from "../reeltap/shopify-content.server";
 export async function loader({request}:LoaderFunctionArgs){
-  const {admin}=await authenticate.admin(request);
-  const page=await listVideos(admin);
-  return {videos:page.nodes.map(videoView),more:page.pageInfo.hasNextPage};
+  const {admin,session}=await authenticate.admin(request);
+  const [page,stats]=await Promise.all([listVideos(admin),report(session.shop,30)]);
+  return {videos:page.nodes.map(videoView),more:page.pageInfo.hasNextPage,stats};
 }
 export default function Overview(){
-  const {videos,more}=useLoaderData<typeof loader>();
+  const {videos,more,stats}=useLoaderData<typeof loader>();
   const published=videos.filter(v=>v.published).length;
   return <s-page heading="ReelTap">
     <s-button slot="primary-action" variant="primary" href="/app/import">Add videos</s-button>
@@ -26,6 +27,7 @@ export default function Overview(){
         <s-box padding="base" borderWidth="base" borderRadius="base"><s-heading>{videos.length-published} drafts</s-heading></s-box>
       </s-stack>
     </s-section>
+    <s-section heading="Performance · last 30 days"><s-stack direction="inline" gap="base"><s-box padding="base" borderWidth="base" borderRadius="base"><s-text>Player opens</s-text><s-heading>{stats.counts.open||0}</s-heading></s-box><s-box padding="base" borderWidth="base" borderRadius="base"><s-text>Items added</s-text><s-heading>{stats.counts.add_to_cart||0}</s-heading></s-box><s-box padding="base" borderWidth="base" borderRadius="base"><s-text>Tagged paid orders</s-text><s-heading>{stats.orders}</s-heading></s-box></s-stack><s-link href="/app/analytics">View analytics</s-link></s-section>
     <s-section heading="Get started">
       <s-ordered-list>
         <s-list-item>Import a public Reel, TikTok video, or a video from Shopify Files.</s-list-item>

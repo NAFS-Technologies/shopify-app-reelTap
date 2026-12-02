@@ -47,6 +47,7 @@ export async function finishTikTok(state:string,code:string){
   if(!await db.session.findFirst({where:{shop:record.shop,isOnline:false},select:{id:true}}))throw new Error("ReelTap is no longer installed.");
   const data=await token({code,grant_type:"authorization_code",redirect_uri:callback()});
   // A merchant must confirm the pending account from authenticated Shopify admin.
+  if(!await db.session.findFirst({where:{shop:record.shop,isOnline:false},select:{id:true}}))throw new Error("ReelTap is no longer installed.");
   await db.reelTikTok.create({data:{shop:record.shop,...encrypted(data,record.shop),confirmed:false}});
 }
 export async function confirmTikTok(shop:string){

@@ -25,13 +25,13 @@ function check(result: Mutation) {
   if (result.userErrors.length || !result.metaobject) throw new Error(result.userErrors.map(e => e.message).join("; ") || "Shopify did not save the record.");
   return result.metaobject;
 }
-async function list(admin: Admin, type: string, after: string | null = null) {
+async function list(admin: Admin, type: string, after: string | null = null, size=50) {
   const data = await gql<{ metaobjects: Page<Entry> }>(admin,
-    "query ReelTapEntries($type:String!, $after:String){metaobjects(type:$type,first:50,after:$after){nodes{" + fields + "} pageInfo{hasNextPage endCursor}}}", {type,after});
+    "query ReelTapEntries($type:String!, $after:String,$size:Int!){metaobjects(type:$type,first:$size,after:$after){nodes{" + fields + "} pageInfo{hasNextPage endCursor}}}", {type,after,size});
   return data.metaobjects;
 }
 export const listVideos = (admin: Admin, after: string | null = null) => list(admin, VIDEO, after);
-export const listSources = (admin: Admin, after: string|null=null) => list(admin, SOURCE,after);
+export const listSources = (admin: Admin, after: string|null=null,size=50) => list(admin, SOURCE,after,size);
 async function find(admin: Admin, type: string, handle: string) {
   const data = await gql<{ metaobjectByHandle: Entry | null }>(admin,
     "query ReelTapFind($handle:MetaobjectHandleInput!){metaobjectByHandle(handle:$handle){" + fields + "}}", {handle:{type,handle}});
@@ -197,6 +197,10 @@ export async function productNames(admin:Admin,ids:string[]){
 export async function smartVideos(admin:Admin,shop:string,kind:string,value:string){
   const rule=normalizeRule(kind,value);
   if(rule.kind==="manual")return [];
+  const videos=await smartLibrary(admin);
+  return smartSelect(videos,rule,rule.kind==="trending"?await trendingScores(shop):{});
+}
+async function smartLibrary(admin:Admin){
   const videos:ReturnType<typeof videoView>[]=[];
   let cursor:string|null=null;
   for(let i=0;i<20;i++){
@@ -206,21 +210,25 @@ export async function smartVideos(admin:Admin,shop:string,kind:string,value:stri
     if(i===19)throw new Error("Smart playlist library exceeds the current 1,000-record scan limit.");
     cursor=page.pageInfo.endCursor;
   }
-  let engagement:Record<string,number>={};
-  if(rule.kind==="trending"){
+  return videos;
+}
+async function trendingScores(shop:string){
+  const engagement:Record<string,number>={};
     const r=await db.reelEvent.groupBy({by:["video","kind"],where:{shop,kind:{in:["open","add_to_cart"]},createdAt:{gte:new Date(Date.now()-7*86400000)}},_sum:{amount:true}});
     for(const row of r)engagement[row.video]=(engagement[row.video]||0)+(row._sum.amount||0)*(row.kind==="add_to_cart"?5:1);
-  }
-  return smartSelect(videos,rule,engagement);
+  return engagement;
 }
 export async function refreshSmartPlaylists(admin:Admin,shop:string){
   let cursor:string|null=null,refreshed=0;
-  for(let i=0;i<10;i++){
+  let library:ReturnType<typeof videoView>[]|null=null, scores:Record<string,number>|null=null;
+  for(let i=0;i<4;i++){
     const page=await listPlaylists(admin,cursor);
     for(const entry of page.nodes){
       const p=playlistView(entry);
       if(p.rule==="manual")continue;
-      const ids=await smartVideos(admin,shop,p.rule,p.ruleValue);
+      library??=await smartLibrary(admin);
+      if(p.rule==="trending")scores??=await trendingScores(shop);
+      const ids=smartSelect(library,normalizeRule(p.rule,p.ruleValue),scores||{});
       if(JSON.stringify(ids)!==JSON.stringify(p.videos))await savePlaylist(admin,p.handle,p.title,ids,false,p.rule,p.ruleValue);
       refreshed++;
     }

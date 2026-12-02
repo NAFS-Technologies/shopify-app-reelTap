@@ -16,7 +16,7 @@ export async function action({request}:ActionFunctionArgs){
   if(shop&&!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop))return Response.json({error:"Invalid shop"},{status:400});
   // Scheduler pages through installed shops; bounded batch avoids a long-running request.
   const after=new URL(request.url).searchParams.get("after")||"";
-  const installed=await db.session.findMany({where:{isOnline:false,shop:shop||{gt:after}},select:{shop:true},distinct:["shop"],orderBy:{shop:"asc"},take:10});
+  const installed=await db.session.findMany({where:{isOnline:false,shop:shop||{gt:after}},select:{shop:true},distinct:["shop"],orderBy:{shop:"asc"},take:3});
   const results=[];
   for(const {shop:domain} of installed){
     await db.reelSyncState.upsert({where:{shop:domain},create:{shop:domain},update:{}});
@@ -25,7 +25,7 @@ export async function action({request}:ActionFunctionArgs){
     try{
       const {admin}=await unauthenticated.admin(domain);
       const state=await db.reelSyncState.findUniqueOrThrow({where:{shop:domain}});
-      const page=instagramConfigured()?await listSources(admin,state.cursor):{nodes:[],pageInfo:{hasNextPage:false,endCursor:null}};
+      const page=instagramConfigured()?await listSources(admin,state.cursor,5):{nodes:[],pageInfo:{hasNextPage:false,endCursor:null}};
       let failed=0,added=0;
       for(const source of page.nodes){
         try{added+=(await syncInstagram(admin,getField(source,"username"))).added;}catch{failed++;}
@@ -44,5 +44,5 @@ export async function action({request}:ActionFunctionArgs){
     }
   }
   await prune();
-  return Response.json({results,nextShop:!shop&&installed.length===10?installed[installed.length-1].shop:null});
+  return Response.json({results,nextShop:!shop&&installed.length===3?installed[installed.length-1].shop:null});
 }
