@@ -37,19 +37,20 @@ export async function action({request}:ActionFunctionArgs){
 export default function ImportVideos(){
   const {files}=useLoaderData<typeof loader>();
   const social=useFetcher<typeof action>(),native=useFetcher<typeof action>();
-  const [links,setLinks]=useState(""),[file,setFile]=useState(""),[title,setTitle]=useState(""),[rights,setRights]=useState(false),[browse,setBrowse]=useState(false),[selectedTitle,setSelectedTitle]=useState("");
+  const [links,setLinks]=useState(""),[file,setFile]=useState(""),[title,setTitle]=useState(""),[rights,setRights]=useState(false),[browse,setBrowse]=useState(false),[selectedTitle,setSelectedTitle]=useState(""),[mode,setMode]=useState("upload");
   return <s-page heading="Add videos">
     <s-link slot="breadcrumb-actions" href="/app/videos">Video library</s-link>
-    <UploadVideo/>
-    <s-section heading="Import social videos">
+    <s-section heading="Choose a source"><div className="rt-toolbar">{[["upload","Upload video"],["social","Instagram / TikTok"],["files","Shopify Files"]].map(([key,label])=><s-button key={key} variant={mode===key?"primary":"secondary"} onClick={()=>setMode(key)}>{label}</s-button>)}</div></s-section>
+    <div hidden={mode!=="upload"}><UploadVideo/></div>
+    <div hidden={mode!=="social"}><s-section heading="Import social videos">
       <s-stack direction="block" gap="base">
         <s-text-area label="Public Instagram Reel and TikTok links (one per line, up to 25)" value={links} onInput={e=>setLinks(e.currentTarget.value)} placeholder="https://www.instagram.com/reel/…/"/>
         <s-checkbox label="I have permission to display these videos on my store." checked={rights} onChange={e=>setRights(e.currentTarget.checked)}/>
         <s-button variant="primary" disabled={!rights||!links.trim()||social.state!=="idle"} onClick={()=>social.submit({intent:"social",links,rights:String(rights)},{method:"POST"})}>Import as drafts</s-button>
         {social.data&&<s-banner tone={social.data.error?"critical":"success"}>{social.data.message}</s-banner>}
       </s-stack>
-    </s-section>
-    <s-section heading="Shopify Files">
+    </s-section></div>
+    <div hidden={mode!=="files"}><s-section heading="Shopify Files">
       <s-paragraph>Upload original videos in Shopify Content → Files, then select a ready video below.</s-paragraph>
       <s-stack direction="block" gap="base">
         <s-button onClick={()=>setBrowse(!browse)}>{browse?"Close file browser":"Browse all Shopify videos"}</s-button>{browse&&<MediaPicker kind="video" onSelect={item=>{setFile(item.id);setSelectedTitle(item.title);setBrowse(false);}}/>}
@@ -59,5 +60,5 @@ export default function ImportVideos(){
         {native.data&&<s-banner tone={native.data.error?"critical":"success"}>{native.data.message}</s-banner>}
       </s-stack>
     </s-section>
-  </s-page>;
+  </div></s-page>;
 }
