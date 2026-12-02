@@ -11,7 +11,7 @@ with sqlite3.connect(":memory:") as db:
         print("PASS", path.parent.name)
     assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert {"Session", "ReelUpload", "ReelSyncState", "ReelEvent", "ReelPixel", "ReelSale", "ReelOrder", "ReelOAuthState", "ReelTikTok", "ReelPrivacyRequest", "ReelCampaign", "ReelIntake", "ReelSubmission", "ReelUsage"} <= tables
+    assert {"Session", "ReelUpload", "ReelSyncState", "ReelEvent", "ReelPixel", "ReelSale", "ReelOrder", "ReelOAuthState", "ReelTikTok", "ReelPrivacyRequest", "ReelCampaign", "ReelIntake", "ReelSubmission", "ReelUsage", "ReelCreator"} <= tables
     cols = {row[1] for row in db.execute("PRAGMA table_info(ReelOrder)")}
     assert {"redacted", "sourceUpdatedAt"} <= cols
     assert "productId" in {row[1] for row in db.execute("PRAGMA table_info(ReelSale)")}

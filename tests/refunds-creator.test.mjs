@@ -1,0 +1,8 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {refundLineAmounts,adjustMerchandise} from "../app/reeltap/refunds.mjs";
+import {taggedLines} from "../app/reeltap/analytics-core.mjs";
+import {normalizeCreatorTerms,commissionMicros} from "../app/reeltap/creator-core.mjs";
+test("refund line subtotals are deduplicated and currency scoped",()=>{const item={id:1,line_item_id:2,subtotal_set:{shop_money:{amount:"2.50",currency_code:"USD"}}};const r=refundLineAmounts({currency:"USD",refunds:[{refund_line_items:[item,item,{id:3,line_item_id:2,subtotal_set:{shop_money:{amount:"10",currency_code:"EUR"}}}]}]});assert.equal(r.get("2"),2500000n);assert.equal(adjustMerchandise(5000000n,10000000n,5000000n),5000000n);});
+test("refund amount on retained line is not subtracted twice",()=>{const properties=[{name:"_reeltap_video",value:"shopify-"+"a".repeat(32)},{name:"_reeltap_widget",value:"block"}],line={id:2,properties,price:"10",quantity:2,current_quantity:1};const order={currency:"USD",line_items:[line],refunds:[{refund_line_items:[{id:1,line_item_id:2,subtotal:"10"}]}]};assert.equal(taggedLines(order)[0].amountMicros,10000000n);assert.equal(taggedLines({...order,line_items:[{...line,current_quantity:2}]} )[0].amountMicros,10000000n);});
+test("commission estimates require explicit approved agreement reference",()=>{assert.throws(()=>normalizeCreatorTerms("Creator","10","",true));assert.throws(()=>normalizeCreatorTerms("Creator","101","x",true));assert.equal(normalizeCreatorTerms("Creator","12.5","C-1",true).rateBps,1250);assert.equal(commissionMicros(10000000n,1250),1250000n);});

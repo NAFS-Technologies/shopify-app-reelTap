@@ -1,3 +1,4 @@
+import {refundLineAmounts,adjustMerchandise,refundLineKey} from "./refunds.mjs";
 import {retainedAmount} from "./order-snapshot.mjs";
 export const kinds = ["impression","open","play","complete","watch","product_click","add_to_cart","checkout_started"];
 export const validHandle = value => typeof value==="string" && /^(instagram|tiktok|shopify)-[0-9a-f]{32}$/.test(value);
@@ -20,7 +21,7 @@ export function hasTaggedLine(order){
 }
 export function taggedLines(order){
   if(!order||!Array.isArray(order.line_items)||! /^[A-Z]{3}$/.test(order.currency||""))return [];
-  const groups=new Map();
+  const groups=new Map(),refunds=refundLineAmounts(order);
   for(const line of order.line_items){
     if(!Array.isArray(line?.properties))continue;
     const video=line.properties.find(p=>p?.name==="_reeltap_video")?.value;
@@ -37,8 +38,10 @@ export function taggedLines(order){
       for(const d of line.discount_allocations){const a=micros(d.amount_set?.shop_money?.amount??d.amount);if(a===null){valid=false;break;}discount+=a;}
       if(!valid)continue;
     }else{const d=micros(line.total_discount??"0");if(d===null)continue;discount=d;}
-    const net=retainedAmount(price,discount,original,quantity);
-    if(net===null||net>9000000000000000n)continue;
+    const retained=retainedAmount(price,discount,original,quantity),full=retainedAmount(price,discount,original,original);
+    if(retained===null||full===null)continue;
+    const net=adjustMerchandise(retained,full,refunds.get(refundLineKey(line.id))||0n);
+    if(net>9000000000000000n)continue;
     const rawProduct=String(line.product_id||"");const productId=/^\d{1,20}$/.test(rawProduct)?"gid://shopify/Product/"+rawProduct:null;
     const key=[video,widget,currency,productId||""].join("|");
     const old=groups.get(key)||{video,widget,currency,amountMicros:0n,quantity:0,...(productId?{productId}:{})};

@@ -174,3 +174,13 @@ model ReelUsage {
   @@id([shop,month,kind])
   @@index([month])
 }
+
+model ReelCreator {
+  shop String
+  name String
+  rateBps Int @default(0)
+  reference String @default("")
+  approved Boolean @default(false)
+  updatedAt DateTime @updatedAt
+  @@id([shop,name])
+}
