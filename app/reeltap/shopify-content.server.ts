@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { authenticate } from "../shopify.server";
 import { parseSocial, instagramUsername } from "./social.mjs";
 
-type Admin = Awaited<ReturnType<typeof authenticate.admin>>["admin"];
+export type Admin = Awaited<ReturnType<typeof authenticate.admin>>["admin"];
 type Field = { key: string; value: string | null };
 type Entry = { id: string; handle: string; fields: Field[]; capabilities: { publishable: { status: string } | null } };
 type Page<T> = { nodes: T[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } };
@@ -12,7 +12,7 @@ const SOURCE = "$app:reeltap_source";
 const fields = "id handle fields { key value } capabilities { publishable { status } }";
 export const getField = (entry: Entry, key: string) => entry.fields.find(f => f.key === key)?.value || "";
 const handleFor = (platform: string, id: string) => platform + "-" + createHash("sha256").update(id).digest("hex").slice(0, 32);
-async function gql<T>(admin: Admin, query: string, variables: Record<string, unknown> = {}): Promise<T> {
+export async function gql<T>(admin: Admin, query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const response = await admin.graphql(query, { variables });
   const body = await response.json() as { data?: T; errors?: { message: string }[] };
   if (!response.ok || body.errors?.length || !body.data) throw new Error("Shopify could not complete the request. Check permissions and app deployment.");
@@ -28,7 +28,7 @@ async function list(admin: Admin, type: string, after: string | null = null) {
   return data.metaobjects;
 }
 export const listVideos = (admin: Admin, after: string | null = null) => list(admin, VIDEO, after);
-export const listSources = (admin: Admin) => list(admin, SOURCE);
+export const listSources = (admin: Admin, after: string|null=null) => list(admin, SOURCE,after);
 async function find(admin: Admin, type: string, handle: string) {
   const data = await gql<{ metaobjectByHandle: Entry | null }>(admin,
     "query ReelTapFind($handle:MetaobjectHandleInput!){metaobjectByHandle(handle:$handle){" + fields + "}}", {handle:{type,handle}});

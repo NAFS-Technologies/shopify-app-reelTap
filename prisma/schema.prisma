@@ -32,3 +32,23 @@ model Session {
   refreshToken        String?
   refreshTokenExpires DateTime?
 }
+
+model ReelUpload {
+  id String @id
+  shop String
+  resourceUrl String
+  state String @default("pending")
+  fileId String?
+  expiresAt DateTime
+  @@index([shop])
+  @@index([expiresAt])
+}
+
+model ReelSyncState {
+  shop String @id
+  cursor String?
+  lastRun DateTime?
+  nextRun DateTime @default(now())
+  lockedUntil DateTime?
+  status String @default("pending")
+}

@@ -3,6 +3,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
 import { listFiles, importSocial, importFile } from "../reeltap/shopify-content.server";
+import UploadVideo from "../reeltap/UploadVideo";
 import { uniqueLinks } from "../reeltap/social.mjs";
 export async function loader({request}:LoaderFunctionArgs){
   const {admin}=await authenticate.admin(request);
@@ -34,6 +35,7 @@ export default function ImportVideos(){
   const [links,setLinks]=useState(""),[file,setFile]=useState(""),[title,setTitle]=useState(""),[rights,setRights]=useState(false);
   return <s-page heading="Add videos">
     <s-link slot="breadcrumb-actions" href="/app/videos">Video library</s-link>
+    <UploadVideo/>
     <s-section heading="Import social videos">
       <s-stack direction="block" gap="base">
         <s-text-area label="Public Instagram Reel and TikTok links (one per line, up to 25)" value={links} onInput={e=>setLinks(e.currentTarget.value)} placeholder="https://www.instagram.com/reel/…/"/>
