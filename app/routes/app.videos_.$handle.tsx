@@ -1,4 +1,7 @@
 import {requireActivePlan} from "../reeltap/pricing.server";
+import Timeline from "../reeltap/Timeline";
+import MediaPicker from "../reeltap/MediaPicker";
+import {videoPreview} from "../reeltap/library.server";
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData, redirect } from "react-router";
@@ -9,7 +12,7 @@ export async function loader({request,params}:LoaderFunctionArgs){
   const {admin}=await authenticate.admin(request);
   const video=await getVideo(admin,params.handle||"");
   if(!video)throw new Response("Video not found",{status:404});
-  return {video,images:await listImages(admin),names:await productNames(admin,video.products)};
+  return {video,images:await listImages(admin),names:await productNames(admin,video.products),preview:await videoPreview(admin,video)};
 }
 export async function action({request,params}:ActionFunctionArgs){
   const {admin,session}=await authenticate.admin(request);
@@ -25,7 +28,7 @@ export async function action({request,params}:ActionFunctionArgs){
   }catch(error){return {message:error instanceof Error?error.message:"Request failed.",error:true};}
 }
 type Video=ReturnType<typeof videoView>;
-function VideoEditor({video,images,names}:{video:Video;images:Awaited<ReturnType<typeof listImages>>;names:Record<string,string>}){
+function VideoEditor({video,images,names,preview}:{video:Video;images:Awaited<ReturnType<typeof listImages>>;names:Record<string,string>;preview:Awaited<ReturnType<typeof videoPreview>>}){
   const fetcher=useFetcher<typeof action>(), shopify=useAppBridge();
   const [title,setTitle]=useState(video.title),[playlist,setPlaylist]=useState(video.playlist);
   const [products,setProducts]=useState(video.products),[published,setPublished]=useState(video.published);
@@ -33,7 +36,7 @@ function VideoEditor({video,images,names}:{video:Video;images:Awaited<ReturnType
   const [thumbnail,setThumbnail]=useState(video.thumbnail),[transcript,setTranscript]=useState(video.transcript);
   const [timing,setTiming]=useState(video.timing),[captions,setCaptions]=useState(video.captions),[productLabels,setProductLabels]=useState(names);
   const image=images.find(item=>item.id===thumbnail);
-  const [confirmRemove,setConfirmRemove]=useState(false);
+  const [confirmRemove,setConfirmRemove]=useState(false),[browse,setBrowse]=useState(false);
   const busy=fetcher.state!=="idle";
   async function pick(){
     try{
@@ -46,6 +49,8 @@ function VideoEditor({video,images,names}:{video:Video;images:Awaited<ReturnType
       <s-stack direction="inline" gap="base"><s-badge>{video.platform}</s-badge><s-badge>{video.published?"Published":"Draft"}</s-badge>{video.permalink&&<s-link href={video.permalink} target="_blank">View original</s-link>}</s-stack>
       <s-text-field label="Video title" value={title} onInput={e=>setTitle(e.currentTarget.value)}/>
       <s-text-field label="Collection label (optional)" value={playlist} placeholder="e.g. New arrivals" onInput={e=>setPlaylist(e.currentTarget.value)}/>
+      <s-button onClick={()=>setBrowse(!browse)}>{browse?"Close image browser":"Browse all cover images"}</s-button>
+      {browse&&<MediaPicker kind="image" onSelect={item=>{setThumbnail(item.id);setBrowse(false);}}/>}
       <s-select label="Cover image (optional)" value={thumbnail} onChange={e=>setThumbnail(e.currentTarget.value)}>
         <s-option value="">Default cover</s-option>
         {thumbnail&&!image&&<s-option value={thumbnail}>Previously selected cover</s-option>}
@@ -55,7 +60,8 @@ function VideoEditor({video,images,names}:{video:Video;images:Awaited<ReturnType
       <s-text-area label="Video transcript (optional)" value={transcript} onInput={e=>setTranscript(e.currentTarget.value)} />
       <s-stack direction="inline" gap="base"><s-button onClick={pick} disabled={busy}>Choose products</s-button><s-text>{products.length} tagged</s-text>{products.length>0&&<s-button onClick={()=>{setProducts([]);setTiming([]);}} disabled={busy}>Clear</s-button>}</s-stack>
       {video.platform==="shopify"&&<s-section heading="Timed products and captions">
-        <s-paragraph>Highlight a tagged product at a specific moment. Coordinates are percentages of the native video area.</s-paragraph>
+        <Timeline src={preview.url} cover={preview.cover} cues={timing} products={products} labels={productLabels} onChange={setTiming}/>
+        <s-paragraph>Fine-tune selected product coordinates or timing below.</s-paragraph>
         {timing.map((cue,i)=><s-box key={i} padding="base" borderWidth="base" borderRadius="base"><s-stack direction="block" gap="base">
           <s-select label="Product" value={cue.product} onChange={e=>setTiming(old=>old.map((t,j)=>j===i?{...t,product:e.currentTarget.value}:t))}>{products.map(id=><s-option key={id} value={id}>{productLabels[id]||id}</s-option>)}</s-select>
           <s-stack direction="inline" gap="base">{(["start","end","x","y"] as const).map(key=><label key={key}>{key==="start"?"Start (s)":key==="end"?"End (s)":key==="x"?"Horizontal %":"Vertical %"} <input type="number" step="0.1" value={cue[key]} onChange={e=>setTiming(old=>old.map((t,j)=>j===i?{...t,[key]:Number(e.target.value)}:t))}/></label>)}</s-stack>
@@ -77,6 +83,6 @@ function VideoEditor({video,images,names}:{video:Video;images:Awaited<ReturnType
 }
 
 export default function VideoDetails(){
-  const {video,images,names}=useLoaderData<typeof loader>();
-  return <s-page heading={video.title}><s-link slot="breadcrumb-actions" href="/app/videos">Video library</s-link><VideoEditor key={video.id} video={video} images={images} names={names}/></s-page>;
+  const {video,images,names,preview}=useLoaderData<typeof loader>();
+  return <s-page heading={video.title}><s-link slot="breadcrumb-actions" href="/app/videos">Video library</s-link><VideoEditor key={video.id} video={video} images={images} names={names} preview={preview}/></s-page>;
 }

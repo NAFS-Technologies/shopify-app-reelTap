@@ -3,6 +3,7 @@ import type { authenticate } from "../shopify.server";
 import { normalizeTiming,parseCaptions } from "./timing.mjs";
 import { normalizeRule,smartSelect } from "./smart.mjs";
 import db from "../db.server";
+import {safeCover} from "./library.mjs";
 import { parseSocial, instagramUsername } from "./social.mjs";
 
 export type Admin = Awaited<ReturnType<typeof authenticate.admin>>["admin"];
@@ -25,12 +26,12 @@ function check(result: Mutation) {
   if (result.userErrors.length || !result.metaobject) throw new Error(result.userErrors.map(e => e.message).join("; ") || "Shopify did not save the record.");
   return result.metaobject;
 }
-async function list(admin: Admin, type: string, after: string | null = null, size=50) {
+async function list(admin: Admin, type: string, after: string | null = null, size=50, query:string|null=null, reverse=false) {
   const data = await gql<{ metaobjects: Page<Entry> }>(admin,
-    "query ReelTapEntries($type:String!, $after:String,$size:Int!){metaobjects(type:$type,first:$size,after:$after){nodes{" + fields + "} pageInfo{hasNextPage endCursor}}}", {type,after,size});
+    "query ReelTapEntries($type:String!, $after:String,$size:Int!,$query:String,$reverse:Boolean!){metaobjects(type:$type,first:$size,after:$after,query:$query,reverse:$reverse){nodes{" + fields + "} pageInfo{hasNextPage endCursor}}}", {type,after,size,query,reverse});
   return data.metaobjects;
 }
-export const listVideos = (admin: Admin, after: string | null = null) => list(admin, VIDEO, after);
+export const listVideos = (admin: Admin, after: string | null = null, size=50, query:string|null=null, reverse=false) => list(admin, VIDEO, after,size,query,reverse);
 export const listSources = (admin: Admin, after: string|null=null,size=50) => list(admin, SOURCE,after,size);
 async function find(admin: Admin, type: string, handle: string) {
   const data = await gql<{ metaobjectByHandle: Entry | null }>(admin,
@@ -44,12 +45,19 @@ async function create(admin: Admin, type: string, handle: string, values: Record
     {input:{type,handle,fields:asFields(values),...(draft?{capabilities:{publishable:{status:"DRAFT"}}}:{})}});
   return check(data.metaobjectCreate);
 }
-export async function importSocial(admin: Admin, input: string, caption = "") {
+export async function importSocial(admin: Admin, input: string, caption = "", metadata:{cover?:string;expires?:string;creator?:string;posted?:string}={}) {
   const {platform,externalId,permalink} = parseSocial(input);
   const handle = handleFor(platform,externalId);
-  if (await find(admin,VIDEO,handle)) return false;
+  const existing=await find(admin,VIDEO,handle);
+  const cover=safeCover(metadata.cover);
+  const extra:Record<string,string>={};
+  if(cover&&metadata.expires&&Number.isFinite(Date.parse(metadata.expires)))Object.assign(extra,{social_cover:cover,cover_expires:metadata.expires});
+  if(caption)extra.source_caption=caption.slice(0,8000);
+  if(metadata.creator)extra.creator=metadata.creator.replace(/\s+/g," ").slice(0,120);
+  if(metadata.posted&&Number.isFinite(Date.parse(metadata.posted)))extra.posted_at=new Date(metadata.posted).toISOString();
+  if(existing){if(Object.keys(extra).length)await patchVideo(admin,existing.id,extra);return false;}
   try {
-    await create(admin,VIDEO,handle,{title:caption.trim().replace(/\s+/g," ").slice(0,120)|| (platform==="instagram"?"Instagram Reel":"TikTok video"),platform,permalink,external_id:externalId,imported_at:new Date().toISOString()},true);
+    await create(admin,VIDEO,handle,{title:caption.trim().replace(/\s+/g," ").slice(0,120)|| (platform==="instagram"?"Instagram Reel":"TikTok video"),platform,permalink,external_id:externalId,imported_at:new Date().toISOString(),...extra},true);
   } catch (error) {
     if (await find(admin,VIDEO,handle)) return false;
     throw error;
@@ -106,7 +114,7 @@ export async function deleteVideo(admin:Admin,handle:string){
 export function videoView(entry:Entry){
   let products:string[]=[];
   try{const parsed:unknown=JSON.parse(getField(entry,"products")||"[]");if(Array.isArray(parsed))products=parsed.filter((p):p is string=>typeof p==="string");}catch{/* corrupted references can be replaced */}
-  return {id:entry.id,handle:entry.handle,title:getField(entry,"title"),platform:getField(entry,"platform"),permalink:getField(entry,"permalink"),playlist:getField(entry,"playlist"),products,thumbnail:getThumbnail(entry),transcript:getField(entry,"transcript"),timing:readTiming(entry),captions:getField(entry,"caption_source"),importedAt:getField(entry,"imported_at"),published:entry.capabilities.publishable?.status==="ACTIVE"};
+  return {id:entry.id,handle:entry.handle,title:getField(entry,"title"),platform:getField(entry,"platform"),permalink:getField(entry,"permalink"),playlist:getField(entry,"playlist"),products,thumbnail:getThumbnail(entry),transcript:getField(entry,"transcript"),timing:readTiming(entry),captions:getField(entry,"caption_source"),importedAt:getField(entry,"imported_at"),published:entry.capabilities.publishable?.status==="ACTIVE",sourceCaption:getField(entry,"source_caption"),creator:getField(entry,"creator"),postedAt:getField(entry,"posted_at"),socialCover:Date.parse(getField(entry,"cover_expires"))>Date.now()?safeCover(getField(entry,"social_cover")):"",fileId:getField(entry,"video_file"),externalId:getField(entry,"external_id")};
 }
 export const instagramConfigured=()=>Boolean(process.env.META_IG_ID&&process.env.META_ACCESS_TOKEN&&/^v\d+\.\d+$/.test(process.env.META_GRAPH_VERSION||""));
 export async function saveSource(admin:Admin,raw:string){
@@ -236,4 +244,18 @@ export async function refreshSmartPlaylists(admin:Admin,shop:string){
     cursor=page.pageInfo.endCursor;
   }
   return refreshed;
+}
+
+export async function patchVideo(admin:Admin,id:string,values:Record<string,string>,publish?:boolean){
+  const data=await gql<{metaobjectUpdate:Mutation}>(admin,"mutation PatchReelTap($id:ID!,$input:MetaobjectUpdateInput!){metaobjectUpdate(id:$id,metaobject:$input){metaobject{id} userErrors{message}}}",{id,input:{fields:asFields(values),...(publish===undefined?{}:{capabilities:{publishable:{status:publish?"ACTIVE":"DRAFT"}}})}});
+  return check(data.metaobjectUpdate);
+}
+export async function setVideoState(admin:Admin,handle:string,publish:boolean){
+  const entry=await find(admin,VIDEO,handle);
+  if(!entry)throw new Error("Video no longer exists.");
+  if(publish&&getField(entry,"platform")==="shopify"){
+    const r=await gql<{node:{fileStatus?:string}|null}>(admin,"query ReadyVideo($id:ID!){node(id:$id){... on Video{fileStatus}}}",{id:getField(entry,"video_file")});
+    if(r.node?.fileStatus!=="READY")throw new Error("Shopify video is not ready.");
+  }
+  return patchVideo(admin,entry.id,{},publish);
 }

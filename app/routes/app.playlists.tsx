@@ -1,3 +1,4 @@
+import MediaPicker from "../reeltap/MediaPicker";
 import {requireActivePlan} from "../reeltap/pricing.server";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { useState } from "react";
@@ -37,8 +38,9 @@ type Playlist=ReturnType<typeof playlistView>;
 function Editor({playlist,videos,onCancel}:{playlist:Playlist|null;videos:Video[];onCancel:()=>void}){
   const f=useFetcher<typeof action>(),[title,setTitle]=useState(playlist?.title||""),[handle,setHandle]=useState(playlist?.handle||""),[ids,setIds]=useState(playlist?.videos||[]),[choice,setChoice]=useState(""),[confirm,setConfirm]=useState(false);
   const busy=f.state!=="idle",shopify=useAppBridge();
+  const [browse,setBrowse]=useState(false),[extraNames,setExtraNames]=useState<Record<string,string>>({});
   const [rule,setRule]=useState(playlist?.rule||"manual"),[ruleValue,setRuleValue]=useState(playlist?.ruleValue||"");
-  const names=new Map(videos.map(v=>[v.id,v.title+(v.published?"":" (draft)")]));
+  const names=new Map([...videos.map(v=>[v.id,v.title+(v.published?"":" (draft)")] as const),...Object.entries(extraNames)]);
   const move=(i:number,by:number)=>{const next=[...ids];[next[i],next[i+by]]=[next[i+by],next[i]];setIds(next);};
   return <s-section heading={playlist?"Edit playlist":"Create playlist"}>
     <s-stack direction="block" gap="base">
@@ -49,6 +51,7 @@ function Editor({playlist,videos,onCancel}:{playlist:Playlist|null;videos:Video[
       {rule==="product"&&<s-stack direction="inline" gap="base"><s-button onClick={async()=>{const selected=await shopify.resourcePicker({type:"product",multiple:false});if(selected?.[0])setRuleValue(selected[0].id);}}>Choose product</s-button><s-text>{ruleValue?"Product selected":"No product selected"}</s-text></s-stack>}
       {rule!=="manual"&&<s-paragraph>Save to build the playlist. Scheduled refresh updates up to 25 matching published videos; availability filtering is configured in the storefront block.</s-paragraph>}
       {rule==="manual"&&<><s-paragraph>Choose up to 25 videos and arrange the order. Drafts will not appear on the storefront.</s-paragraph>
+      <s-button onClick={()=>setBrowse(!browse)}>{browse?"Close library search":"Search entire library"}</s-button>{browse&&<MediaPicker kind="library" onSelect={item=>{if(ids.length<25&&!ids.includes(item.id)){setIds([...ids,item.id]);setExtraNames({...extraNames,[item.id]:item.title});}}}/>}
       <s-stack direction="inline" gap="base">
         <s-select label="Add video" value={choice} onChange={e=>setChoice(e.currentTarget.value)}><s-option value="">Select video</s-option>{videos.filter(v=>!ids.includes(v.id)).map(v=><s-option key={v.id} value={v.id}>{names.get(v.id)}</s-option>)}</s-select>
         <s-button disabled={!choice||ids.length>=25} onClick={()=>{setIds([...ids,choice]);setChoice("");}}>Add</s-button>
