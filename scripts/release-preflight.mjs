@@ -37,6 +37,13 @@ if(process.env.REELTAP_AI_ENABLED==="true"){
   if(!["REELTAP_VISION_MODEL","REELTAP_TRANSCRIPTION_MODEL","REELTAP_TIMESTAMP_MODEL"].some(present))errors.push("Choose at least one supported AI model");
 }
 if(process.env.REELTAP_SOCIAL_HEALTH_ENABLED==="true"&&!/^v\d+\.\d+$/.test(process.env.META_OEMBED_GRAPH_VERSION||process.env.META_GRAPH_VERSION||""))warnings.push("Instagram embed diagnostics remain unverified without a supported Meta Graph version");
+if(process.argv.includes("--public")){
+ for(const name of ["REELTAP_PRIVACY_URL","REELTAP_TERMS_URL"]){
+  try{const u=new URL(process.env[name]||"");if(u.protocol!=="https:"||u.username||u.password)throw new Error();}catch{errors.push(name+" must point to an approved public HTTPS policy");}
+ }
+ if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(process.env.REELTAP_SUPPORT_EMAIL||""))errors.push("A valid public support email is required");
+ if(!existsSync("package-lock.json"))errors.push("Commit the verified npm lockfile before public release");
+}
 for(const warning of warnings)console.warn("WARN "+warning);
 for(const error of errors)console.error("BLOCK "+error);
 console.log(errors.length?errors.length+" configuration blockers. No secret values printed.":"Required runtime settings present. Live provider approvals, CI and acceptance tests still required.");
