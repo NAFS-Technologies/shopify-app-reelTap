@@ -1,0 +1,3 @@
+# Additional layouts
+
+Video hero: choose a native-video hero preset; optional muted looping background plays only while visible, with pause control and reduced-motion/Save-Data exclusions. Social videos keep poster/explicit load controls. Product video gallery: automatic product context and existing Shopify-owned index; place alongside rather than replacing theme media. Recently watched: stores up to 20 video handles in same-tab sessionStorage only with Shopify preferences permission. Displays watched videos among the current placement's eligible references. No persistent identity, cross-device history or network storage. A placement cannot render an arbitrary video outside its candidate set. Actual theme, mobile, locale and consent checks remain required.
