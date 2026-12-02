@@ -33,3 +33,7 @@ This branch is a release candidate implementation, not an installed, audited, or
 See [product experience roadmap status](docs/PRODUCT_ROADMAP_STATUS.md) for newly implemented workflows and outstanding feature limits.
 
 The advanced commerce release includes paginated playback, product indexing, optional native mini-player, direct UGC uploads, opt-in AI assistance, creator estimates, usage limits, and additional consent-aware reporting. See docs/PRODUCT_ROADMAP_STATUS.md for boundaries and docs/RELEASE_QA.md for unverified release gates.
+
+## Launch package
+
+PRs 4–15 add release hardening, native merchant workflows, guided setup, maintenance, additional layouts, frame tools, reporting and launch materials. See [launch checklist](docs/launch/APP_STORE_CHECKLIST.md), [merchant guide](docs/MERCHANT_GUIDE.md) and [operational runbook](docs/OPERATIONS.md). The public landing page is implemented but not deployed. Launch documents are drafts, and the listing, screenshots, pricing and policies require approval and live validation.
