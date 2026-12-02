@@ -145,6 +145,8 @@ model ReelIntake {
   shop String
   expiresAt DateTime
   revoked Boolean @default(false)
+  allowUploads Boolean @default(false)
+  uploadCount Int @default(0)
   count Int @default(0)
   @@index([shop])
   @@index([expiresAt])
@@ -154,6 +156,9 @@ model ReelSubmission {
   shop String
   permalink String
   creator String
+  intakeId String?
+  uploadTicket String?
+  fileId String?
   rights Boolean
   status String @default("pending")
   createdAt DateTime @default(now())

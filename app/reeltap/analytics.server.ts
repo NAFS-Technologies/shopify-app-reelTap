@@ -109,7 +109,7 @@ export async function redactOrders(shop:string,ids:(string|number)[]){
 }
 export async function prune(){
   const before=new Date(Date.now()-90*dayMs);
-  await db.$transaction([db.reelEvent.deleteMany({where:{createdAt:{lt:before}}}),db.reelSale.deleteMany({where:{createdAt:{lt:before}}}),db.reelOrder.deleteMany({where:{createdAt:{lt:before}}}),db.reelUpload.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelOAuthState.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelPrivacyRequest.deleteMany({where:{resolvedAt:{lt:before}}}),db.reelUsage.deleteMany({where:{month:{lt:new Date(Date.now()-180*dayMs).toISOString().slice(0,7)}}}),db.reelIntake.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelSubmission.deleteMany({where:{createdAt:{lt:before},status:{in:["rejected","duplicate"]}}})]);
+  await db.$transaction([db.reelEvent.deleteMany({where:{createdAt:{lt:before}}}),db.reelSale.deleteMany({where:{createdAt:{lt:before}}}),db.reelOrder.deleteMany({where:{createdAt:{lt:before}}}),db.reelUpload.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelOAuthState.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelPrivacyRequest.deleteMany({where:{resolvedAt:{lt:before}}}),db.reelUsage.deleteMany({where:{month:{lt:new Date(Date.now()-180*dayMs).toISOString().slice(0,7)}}}),db.reelIntake.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelSubmission.deleteMany({where:{createdAt:{lt:before},status:{in:["rejected","duplicate","uploading"]}}})]);
 }
 export async function report(shop:string,days:number,offset=0){
   const until=new Date(Date.now()-offset*dayMs),since=new Date(until.getTime()-days*dayMs);

@@ -69,14 +69,14 @@ export async function listFiles(admin: Admin) {
     "query ReelTapFiles{files(first:50,query:\"media_type:VIDEO\",sortKey:CREATED_AT,reverse:true){nodes{__typename id alt fileStatus} pageInfo{hasNextPage endCursor}}}");
   return data.files.nodes.filter(f=>f.__typename==="Video"&&f.fileStatus==="READY");
 }
-export async function importFile(admin: Admin, id: string, title: string) {
+export async function importFile(admin: Admin, id: string, title: string, creator="") {
   if (!/^gid:\/\/shopify\/Video\/\d+$/.test(id)) throw new Error("Select a Shopify video.");
   const data = await gql<{node:{__typename:string;fileStatus:string}|null}>(admin,
     "query ReelTapFile($id:ID!){node(id:$id){__typename ... on Video{fileStatus}}}",{id});
   if(data.node?.__typename!=="Video"||data.node.fileStatus!=="READY") throw new Error("Video is not ready or does not belong to this store.");
   const handle=handleFor("shopify",id);
   if(await find(admin,VIDEO,handle))return false;
-  await create(admin,VIDEO,handle,{title:title.trim().replace(/\s+/g," ").slice(0,120)||"Shopify video",platform:"shopify",video_file:id,external_id:id,imported_at:new Date().toISOString()},true);
+  await create(admin,VIDEO,handle,{title:title.trim().replace(/\s+/g," ").slice(0,120)||"Shopify video",platform:"shopify",video_file:id,external_id:id,imported_at:new Date().toISOString(),...(creator?{creator:creator.trim().slice(0,120)}:{})},true);
   return true;
 }
 export async function updateVideo(admin:Admin,handle:string,title:string,playlist:string,products:string[],publish:boolean,thumbnail:string,transcript:string,timing:unknown,captions:string) {
