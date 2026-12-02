@@ -1,4 +1,6 @@
 import {requireActivePlan} from "../reeltap/pricing.server";
+import AiAssist from "../reeltap/AiAssist";
+import {aiAvailability} from "../reeltap/ai.server";
 import Timeline from "../reeltap/Timeline";
 import MediaPicker from "../reeltap/MediaPicker";
 import {videoPreview} from "../reeltap/library.server";
@@ -12,7 +14,7 @@ export async function loader({request,params}:LoaderFunctionArgs){
   const {admin}=await authenticate.admin(request);
   const video=await getVideo(admin,params.handle||"");
   if(!video)throw new Response("Video not found",{status:404});
-  return {video,images:await listImages(admin),names:await productNames(admin,video.products),preview:await videoPreview(admin,video)};
+  return {video,images:await listImages(admin),names:await productNames(admin,video.products),preview:await videoPreview(admin,video),ai:aiAvailability()};
 }
 export async function action({request,params}:ActionFunctionArgs){
   const {admin,session}=await authenticate.admin(request);
@@ -28,7 +30,7 @@ export async function action({request,params}:ActionFunctionArgs){
   }catch(error){return {message:error instanceof Error?error.message:"Request failed.",error:true};}
 }
 type Video=ReturnType<typeof videoView>;
-function VideoEditor({video,images,names,preview}:{video:Video;images:Awaited<ReturnType<typeof listImages>>;names:Record<string,string>;preview:Awaited<ReturnType<typeof videoPreview>>}){
+function VideoEditor({video,images,names,preview,ai}:{video:Video;images:Awaited<ReturnType<typeof listImages>>;names:Record<string,string>;preview:Awaited<ReturnType<typeof videoPreview>>;ai:ReturnType<typeof aiAvailability>}){
   const fetcher=useFetcher<typeof action>(),shopify=useAppBridge(),suggest=useFetcher<{suggestions:{id:string;title:string;vendor:string;score:number;reason:string;cover:string}[];error:string}>();
   const [title,setTitle]=useState(video.title),[playlist,setPlaylist]=useState(video.playlist);
   const [products,setProducts]=useState(video.products),[published,setPublished]=useState(video.published);
@@ -68,6 +70,7 @@ function VideoEditor({video,images,names,preview}:{video:Video;images:Awaited<Re
         {suggest.data?.suggestions.map(p=><s-box key={p.id} padding="small" borderWidth="base"><s-stack direction="inline" gap="base">{p.cover&&<img src={p.cover} alt="" width={44} height={44} style={{objectFit:"cover"}}/>}<s-text>{p.title} · {p.reason}</s-text><s-button disabled={products.includes(p.id)||products.length>=10} onClick={()=>{setProducts([...products,p.id]);setProductLabels({...productLabels,[p.id]:p.title});}}> {products.includes(p.id)?"Tagged":"Add product"}</s-button></s-stack></s-box>)}
       </s-section>
       <s-stack direction="inline" gap="base"><s-button onClick={pick} disabled={busy}>Choose products</s-button><s-text>{products.length} tagged</s-text>{products.length>0&&<s-button onClick={()=>{setProducts([]);setTiming([]);}} disabled={busy}>Clear</s-button>}</s-stack>
+      {video.platform==="shopify"&&<AiAssist handle={video.handle} available={ai} products={products} onAdd={p=>{setProducts([...products,p.id]);setProductLabels({...productLabels,[p.id]:p.title});}} onTranscript={setTranscript} onCaptions={setCaptions}/>}
       {video.platform==="shopify"&&<s-section heading="Timed products and captions">
         <Timeline src={preview.url} cover={preview.cover} cues={timing} products={products} labels={productLabels} onChange={setTiming} captions={captions}/>
         <s-paragraph>Fine-tune selected product coordinates or timing below.</s-paragraph>
@@ -93,6 +96,6 @@ function VideoEditor({video,images,names,preview}:{video:Video;images:Awaited<Re
 }
 
 export default function VideoDetails(){
-  const {video,images,names,preview}=useLoaderData<typeof loader>();
-  return <s-page heading={video.title}><s-link slot="breadcrumb-actions" href="/app/videos">Video library</s-link><VideoEditor key={video.id} video={video} images={images} names={names} preview={preview}/></s-page>;
+  const {video,images,names,preview,ai}=useLoaderData<typeof loader>();
+  return <s-page heading={video.title}><s-link slot="breadcrumb-actions" href="/app/videos">Video library</s-link><VideoEditor key={video.id} video={video} images={images} names={names} preview={preview} ai={ai}/></s-page>;
 }
