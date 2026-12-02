@@ -3,6 +3,7 @@ import db from "../db.server";
 import {gql,type Admin} from "./shopify-content.server";
 import {normalizeEvent,taggedLines,hasTaggedLine} from "./analytics-core.mjs";
 import {experimentEvent,compareArms} from "./experiment.mjs";
+import {validShopDomain,createLimiter} from "./rate.mjs";
 import {snapshotDecision} from "./order-snapshot.mjs";
 const dayMs=86400000;
 const digest=(value:string)=>createHmac("sha256",process.env.SHOPIFY_API_SECRET||"").update(value).digest("hex");
@@ -40,17 +41,13 @@ export async function disablePixel(admin:Admin,shop:string){
   }
   await db.reelPixel.deleteMany({where:{shop}});
 }
-const rate=new Map<string,{minute:number;count:number}>();
+const rate=createLimiter(600,60000);
 export async function ingest(shop:string,key:string,data:unknown){
-  if(!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop)||! /^[a-f0-9]{64}$/.test(key))return 403;
+  if(!validShopDomain(shop)||! /^[a-f0-9]{64}$/.test(key))return 403;
   const pixel=await db.reelPixel.findUnique({where:{shop}});
   if(!pixel||!timingSafeEqual(Buffer.from(pixel.keyHash),Buffer.from(digest(key))))return 403;
   const event=normalizeEvent(data);if(!event)return 400;
-  const minute=Math.floor(Date.now()/60000);
-  if(rate.size>10000)for(const [name,entry] of rate)if(entry.minute<minute)rate.delete(name);
-  if(rate.size>=10000&&!rate.has(shop))return 429;
-  const previous=rate.get(shop), count=previous?.minute===minute?previous.count+1:1;
-  rate.set(shop,{minute,count});if(count>600)return 429;
+  if(!rate(shop))return 429;
   if(event.kind==="experiment_exposure"||event.kind==="experiment_cart"){
     const experiment=experimentEvent(event.kind,event.id,event.widget);if(!experiment)return 400;
     const id=digest(shop+":experiment:"+experiment.widget+":"+experiment.session);
