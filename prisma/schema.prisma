@@ -230,3 +230,11 @@ model ReelCommissionSnapshot {
  @@id([shop,week])
  @@index([startAt])
 }
+
+model ReelOnboarding {
+ shop String @id
+ locale String @default("en")
+ placementConfirmed Boolean @default(false)
+ shoppingConfirmed Boolean @default(false)
+ updatedAt DateTime @updatedAt
+}

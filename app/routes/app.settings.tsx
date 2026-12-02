@@ -24,6 +24,6 @@ export default function Settings(){
       <s-stack direction="inline" gap="base"><s-link href="/app/analytics">Manage tracking</s-link><s-link href="/app/privacy">Privacy request inbox</s-link></s-stack>
     </s-section>
     <s-section heading="Content health"><s-link href="/app/health">Check video files, product references and sync status</s-link></s-section>
-    <s-section heading="Storefront"><s-link href="/app/additional">Manage widget placement</s-link></s-section>
+    <s-section heading="Getting started"><s-stack direction="inline" gap="base"><s-link href="/app/onboarding">Guided setup</s-link><s-link href="/app/help">Merchant help center</s-link></s-stack></s-section><s-section heading="Storefront"><s-link href="/app/additional">Manage widget placement</s-link></s-section>
   </s-page>;
 }

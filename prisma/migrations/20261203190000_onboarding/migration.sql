@@ -1,0 +1,1 @@
+CREATE TABLE "ReelOnboarding" ("shop" TEXT NOT NULL PRIMARY KEY,"locale" TEXT NOT NULL DEFAULT 'en',"placementConfirmed" BOOLEAN NOT NULL DEFAULT false,"shoppingConfirmed" BOOLEAN NOT NULL DEFAULT false,"updatedAt" DATETIME NOT NULL);
