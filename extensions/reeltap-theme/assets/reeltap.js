@@ -2,7 +2,9 @@
   if (window.__reeltapInitialized) return;
   window.__reeltapInitialized = true;
   const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let activeDialog = null, savedOverflow = "", sharedOpened=false, privacyRequested=false;
+  let activeDialog = null, savedOverflow = "", sharedOpened=false, privacyRequested=false, activePreview=null, mutedPreference=true;
+  const stopPreview=()=>{if(activePreview){activePreview.pause();activePreview.remove();activePreview=null;}};
+  const resumePositions=new Map();
   const permission=(purpose)=>{
     try{
       const privacy=window.Shopify?.customerPrivacy;
@@ -25,6 +27,11 @@
     const status = dialog.querySelector("[data-rt-status]");
     const prev = dialog.querySelector("[data-rt-prev]");
     const next = dialog.querySelector("[data-rt-next]");
+    const progress=dialog.querySelector("[data-rt-progress]"),bag=dialog.querySelector(".rt-bag"),bagBody=dialog.querySelector("[data-rt-bag]");
+    const cartRoot=()=>window.Shopify?.routes?.root||"/";
+    const cartRequest=async()=>{const r=await fetch(cartRoot()+"cart.js",{headers:{Accept:"application/json"}});if(!r.ok)throw new Error("Cart unavailable");return r.json();};
+    function renderBag(cart){if(!bagBody)return;bagBody.replaceChildren();for(const item of (cart.items||[]).slice(0,100)){const row=document.createElement("div");row.className="rt-bag-row";const name=document.createElement("span");name.textContent=(item.product_title||item.title||"Product")+" × "+item.quantity;const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";remove.setAttribute("aria-label","Remove "+name.textContent);remove.addEventListener("click",async()=>{remove.disabled=true;try{const response=await fetch(cartRoot()+"cart/change.js",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({id:item.key,quantity:0})});if(!response.ok)throw new Error("Cart update failed");const updated=await response.json();renderBag(updated);document.dispatchEvent(new CustomEvent("reeltap:cart-updated",{detail:{cart:updated}}));status.textContent="Cart updated.";}catch{status.textContent="Could not update cart.";remove.disabled=false;}});row.append(name,remove);bagBody.append(row);}if(!cart.items?.length)bagBody.textContent="Your bag is empty.";}
+    bag?.addEventListener("toggle",()=>{if(bag.open)cartRequest().then(renderBag).catch(()=>{if(bagBody)bagBody.textContent="Cart unavailable. Open your cart to continue.";});});
     let index = 0, trigger = null, touch = null, flushWatch = () => {}, disposeProvider=()=>{};
     const widget = root.dataset.rtWidget,tracking=root.dataset.rtTracking==="true";
     if(tracking)loadPrivacy();
@@ -36,10 +43,11 @@
       root.querySelectorAll("[data-rt-open]").forEach(card=>observer.observe(card));
       root.addEventListener("reeltap:dispose",()=>observer.disconnect(),{once:true});
     }
-    const clear = () => { disposeProvider();disposeProvider=()=>{};flushWatch(); flushWatch=()=>{}; content.querySelectorAll("video").forEach(v => v.pause()); content.replaceChildren(); };
+    if(root.dataset.rtPreviews==="true"&&!reduced()&&"IntersectionObserver" in window&&!navigator.connection?.saveData){const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(!entry.isIntersecting){if(activePreview&&entry.target.contains(activePreview))stopPreview();continue;}if(activeDialog||document.hidden||activePreview)continue;const source=entry.target.querySelector("[data-rt-preview]")?.dataset.rtPreview;if(!source||!source.startsWith("https://cdn.shopify.com/"))continue;const v=document.createElement("video");v.src=source;v.muted=true;v.playsInline=true;v.loop=true;v.preload="none";v.setAttribute("aria-hidden","true");entry.target.querySelector(".rt-poster")?.append(v);activePreview=v;v.play().catch(()=>{if(activePreview===v)stopPreview();});}},{threshold:.7});root.querySelectorAll("[data-rt-open]").forEach(c=>observer.observe(c));root.addEventListener("reeltap:dispose",()=>{observer.disconnect();if(activePreview&&root.contains(activePreview))stopPreview();},{once:true});}
+    const clear = () => {const current=content.querySelector("video"),key=slides[index]?.dataset.rtVideo;if(current&&key){resumePositions.set(key,current.ended?0:current.currentTime);if(resumePositions.size>100)resumePositions.delete(resumePositions.keys().next().value);}if(progress)progress.value=0;disposeProvider();disposeProvider=()=>{};flushWatch(); flushWatch=()=>{}; content.querySelectorAll("video").forEach(v => v.pause()); content.replaceChildren(); };
     function show(i) {
       if (i < 0 || i >= slides.length) return;
-      clear(); index = i; status.textContent = ""; emit("open");
+      stopPreview();clear(); index = i; status.textContent = ""; emit("open");
       content.append(slides[i].content.cloneNode(true));
       dialog.querySelector("[data-rt-position]").textContent = (i + 1) + " / " + slides.length;
       prev.disabled = i === 0; next.disabled = i === slides.length - 1;
@@ -56,12 +64,16 @@
         const updateCues=()=>{const bounds=video.getBoundingClientRect(),outer=media.getBoundingClientRect(),ratio=video.videoWidth&&video.videoHeight?Math.min(bounds.width/video.videoWidth,bounds.height/video.videoHeight):0;for(const m of markers){if(ratio){const width=video.videoWidth*ratio,height=video.videoHeight*ratio;m.button.style.left=(bounds.left-outer.left+(bounds.width-width)/2+width*m.cue.x/100)+"px";m.button.style.top=(bounds.top-outer.top+(bounds.height-height)/2+height*m.cue.y/100)+"px";}const visible=video.currentTime>=m.cue.start&&video.currentTime<m.cue.end;m.button.hidden=!visible&&document.activeElement!==m.button;}for(const product of content.querySelectorAll("[data-rt-product]"))product.classList.toggle("rt-highlight",markers.some(m=>m.product===product&&!m.button.hidden));};
         video.addEventListener("timeupdate",updateCues);video.addEventListener("loadedmetadata",updateCues);updateCues();
         let last=video.currentTime, seconds=0, started=false,completed=false;
+        video.addEventListener("loadedmetadata",()=>{const pos=resumePositions.get(videoId)||0;if(pos>0&&pos<video.duration-1)video.currentTime=pos;},{once:true});
+        video.addEventListener("volumechange",()=>{mutedPreference=video.muted;});
+        video.addEventListener("timeupdate",()=>{if(progress&&Number.isFinite(video.duration)&&video.duration>0)progress.value=100*video.currentTime/video.duration;});
+        video.addEventListener("error",()=>{status.textContent="Video unavailable. Try another video.";});
         video.addEventListener("play",()=>{if(!started){emit("play",videoId);started=true;}last=video.currentTime;});
         video.addEventListener("seeking",()=>{last=video.currentTime;});
         video.addEventListener("timeupdate",()=>{const diff=video.currentTime-last;if(!video.paused&&diff>0&&diff<2)seconds+=diff;last=video.currentTime;if(!completed&&video.duration>0&&video.currentTime>=video.duration*.95){emit("complete",videoId);completed=true;}if(seconds>=30){emit("watch",videoId,Math.floor(seconds));seconds=0;}});
         flushWatch=()=>{if(seconds>=1)emit("watch",videoId,Math.min(300,Math.floor(seconds)));seconds=0;};
-        video.addEventListener("ended",()=>{if(root.dataset.rtLayout==="feed"&&!reduced()&&index===i)show(i+1);});
-        if(!reduced()){video.muted=true;video.playsInline=true;video.play().catch(()=>{});}
+        video.addEventListener("ended",()=>{if((root.dataset.rtLayout==="feed"||root.dataset.rtNext==="true")&&!reduced()&&index===i)show(i+1);});
+        if(!reduced()&&root.dataset.rtAutoplay!=="false"){video.muted=mutedPreference;video.playsInline=true;video.play().catch(()=>{video.muted=true;video.play().catch(()=>{});});}
       }
     }
     root.addEventListener("click", event => {
@@ -100,9 +112,9 @@
           const message=e=>{
             if(e.origin!==origin||e.source!==iframe.contentWindow||!e.data||e.data["x-tiktok-player"]!==true)return;
             const {type,value}=e.data;
-            if(type==="onPlayerReady"){if(!reduced()){send("mute");send("play");}}
-            else if(type==="onStateChange"){playing=value===1;if(playing&&!started){started=true;emit("play",videoId);}if(value===0&&!complete){complete=true;emit("complete",videoId);}}
-            else if(type==="onCurrentTime"&&Number.isFinite(value?.currentTime)){const diff=value.currentTime-last;if(playing&&diff>0&&diff<2)seconds+=diff;last=value.currentTime;if(seconds>=30){emit("watch",videoId,Math.floor(seconds));seconds=0;}}
+            if(type==="onPlayerReady"){if(!reduced()&&root.dataset.rtAutoplay!=="false"){send("mute");send("play");}}
+            else if(type==="onStateChange"){playing=value===1;if(playing&&!started){started=true;emit("play",videoId);}if(value===0&&!complete){complete=true;emit("complete",videoId);if(progress)progress.value=100;}}
+            else if(type==="onCurrentTime"&&Number.isFinite(value?.currentTime)){const diff=value.currentTime-last;if(playing&&diff>0&&diff<2)seconds+=diff;last=value.currentTime;if(progress&&Number.isFinite(value.duration)&&value.duration>0)progress.value=100*value.currentTime/value.duration;if(seconds>=30){emit("watch",videoId,Math.floor(seconds));seconds=0;}}
             else if(type==="onPlayerError")status.textContent="TikTok could not play this video. Use the original video link.";
           };
           window.addEventListener("message",message);
@@ -140,7 +152,9 @@
         const added=await res.json().catch(()=>null);
         if(added?.sections?.["cart-icon-bubble"]){try{const doc=new DOMParser().parseFromString(added.sections["cart-icon-bubble"],"text/html");const fresh=doc.querySelector("#cart-icon-bubble"),current=document.querySelector("#cart-icon-bubble");if(fresh&&current)current.replaceChildren(...fresh.childNodes);}catch{}}
         const cart = await fetch(rootUrl + "cart.js").then(r => r.ok ? r.json() : null).catch(() => null);
+        if(cart&&bag?.open)renderBag(cart);
         document.dispatchEvent(new CustomEvent("reeltap:cart-updated",{detail:{cart,sections:added?.sections||{}}}));
+        document.dispatchEvent(new CustomEvent("cart:refresh",{bubbles:true,detail:{cart,source:"reeltap"}}));
         emit("add_to_cart",videoId,items.length);
         status.textContent = "Added to cart"+(cart&&Number.isFinite(cart.item_count)?" · "+cart.item_count+" items in cart":"")+". Continue watching or view your cart.";
       } catch { status.textContent = "Could not add to cart. Check availability or try again."; }
@@ -153,5 +167,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => init(), {once:true}); else init();
   document.addEventListener("shopify:section:load", event => init(event.target));
   document.addEventListener("shopify:section:unload", event => event.target.querySelectorAll("[data-reeltap]").forEach(root => root.dispatchEvent(new Event("reeltap:dispose"))));
-  document.addEventListener("visibilitychange", () => { if (document.hidden && activeDialog) { activeDialog.querySelectorAll("video").forEach(v => v.pause()); activeDialog.querySelectorAll("iframe").forEach(frame => { if(frame.src.startsWith("https://www.tiktok.com/"))frame.contentWindow?.postMessage({type:"pause","x-tiktok-player":true},"https://www.tiktok.com");else { const button = document.createElement("button"); button.type="button"; button.dataset.rtLoad=""; button.textContent="Load video"; frame.replaceWith(button); } }); } });
+  document.addEventListener("visibilitychange", () => { if(document.hidden)stopPreview(); if (document.hidden && activeDialog) { activeDialog.querySelectorAll("video").forEach(v => v.pause()); activeDialog.querySelectorAll("iframe").forEach(frame => { if(frame.src.startsWith("https://www.tiktok.com/"))frame.contentWindow?.postMessage({type:"pause","x-tiktok-player":true},"https://www.tiktok.com");else { const button = document.createElement("button"); button.type="button"; button.dataset.rtLoad=""; button.textContent="Load video"; frame.replaceWith(button); } }); } });
 })();
