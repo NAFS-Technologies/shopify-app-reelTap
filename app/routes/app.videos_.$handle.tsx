@@ -2,7 +2,7 @@ import {requireActivePlan} from "../reeltap/pricing.server";
 import Timeline from "../reeltap/Timeline";
 import MediaPicker from "../reeltap/MediaPicker";
 import {videoPreview} from "../reeltap/library.server";
-import { useState } from "react";
+import { useState,useEffect,useRef } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData, redirect } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
@@ -37,6 +37,10 @@ function VideoEditor({video,images,names,preview}:{video:Video;images:Awaited<Re
   const [timing,setTiming]=useState(video.timing),[captions,setCaptions]=useState(video.captions),[productLabels,setProductLabels]=useState(names);
   const image=images.find(item=>item.id===thumbnail);
   const [confirmRemove,setConfirmRemove]=useState(false),[browse,setBrowse]=useState(false);
+  const saved=useRef(JSON.stringify([video.title,video.playlist,video.products,video.published,video.thumbnail,video.transcript,video.timing,video.captions]));
+  const pending=useRef("");const current=JSON.stringify([title,playlist,products,published,thumbnail,transcript,timing,captions]);
+  useEffect(()=>{if(fetcher.data&&!fetcher.data.error&&fetcher.state==="idle"&&pending.current){saved.current=pending.current;pending.current="";}},[fetcher.data,fetcher.state]);
+  useEffect(()=>{const listener=(event:BeforeUnloadEvent)=>{if(saved.current!==current){event.preventDefault();event.returnValue="";}};window.addEventListener("beforeunload",listener);return()=>window.removeEventListener("beforeunload",listener);},[current]);
   const busy=fetcher.state!=="idle";
   async function pick(){
     try{
@@ -65,7 +69,7 @@ function VideoEditor({video,images,names,preview}:{video:Video;images:Awaited<Re
       </s-section>
       <s-stack direction="inline" gap="base"><s-button onClick={pick} disabled={busy}>Choose products</s-button><s-text>{products.length} tagged</s-text>{products.length>0&&<s-button onClick={()=>{setProducts([]);setTiming([]);}} disabled={busy}>Clear</s-button>}</s-stack>
       {video.platform==="shopify"&&<s-section heading="Timed products and captions">
-        <Timeline src={preview.url} cover={preview.cover} cues={timing} products={products} labels={productLabels} onChange={setTiming}/>
+        <Timeline src={preview.url} cover={preview.cover} cues={timing} products={products} labels={productLabels} onChange={setTiming} captions={captions}/>
         <s-paragraph>Fine-tune selected product coordinates or timing below.</s-paragraph>
         {timing.map((cue,i)=><s-box key={i} padding="base" borderWidth="base" borderRadius="base"><s-stack direction="block" gap="base">
           <s-select label="Product" value={cue.product} onChange={e=>setTiming(old=>old.map((t,j)=>j===i?{...t,product:e.currentTarget.value}:t))}>{products.map(id=><s-option key={id} value={id}>{productLabels[id]||id}</s-option>)}</s-select>
@@ -79,7 +83,7 @@ function VideoEditor({video,images,names,preview}:{video:Video;images:Awaited<Re
       {pickerError&&<s-banner tone="critical">{pickerError}</s-banner>}
       <s-checkbox label="Published on storefront" checked={published} onChange={e=>setPublished(e.currentTarget.checked)}/>
       <s-stack direction="inline" gap="base">
-        <s-button variant="primary" disabled={busy} onClick={()=>fetcher.submit({intent:"save",handle:video.handle,title,playlist,products:JSON.stringify(products),published:String(published),thumbnail,transcript,timing:JSON.stringify(timing),captions},{method:"POST"})}>Save video</s-button>
+        <s-button variant="primary" disabled={busy} onClick={()=>{pending.current=current;fetcher.submit({intent:"save",handle:video.handle,title,playlist,products:JSON.stringify(products),published:String(published),thumbnail,transcript,timing:JSON.stringify(timing),captions},{method:"POST"});}}>Save video</s-button>
         <s-button disabled={busy} onClick={()=>setConfirmRemove(!confirmRemove)}>Remove</s-button>
       </s-stack>
       {confirmRemove&&<s-banner tone="warning">Remove this library entry? The original media is retained. <s-button disabled={busy} onClick={()=>fetcher.submit({intent:"delete",handle:video.handle},{method:"POST"})}>Confirm removal</s-button></s-banner>}

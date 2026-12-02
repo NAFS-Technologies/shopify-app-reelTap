@@ -1,13 +1,15 @@
-import {useRef,useState} from "react";
+import {useRef,useState,useEffect} from "react";
 type Cue={product:string;start:number;end:number;x:number;y:number};
-type Props={src:string;cover:string;cues:Cue[];products:string[];labels:Record<string,string>;onChange:(cues:Cue[])=>void};
-export default function Timeline({src,cover,cues,products,labels,onChange}:Props){
+type Props={src:string;cover:string;cues:Cue[];products:string[];labels:Record<string,string>;onChange:(cues:Cue[])=>void;captions:string};
+export default function Timeline({src,cover,cues,products,labels,onChange,captions}:Props){
   const video=useRef<HTMLVideoElement>(null),stage=useRef<HTMLDivElement>(null),[time,setTime]=useState(0),[duration,setDuration]=useState(0),[active,setActive]=useState(0);
+  const track=useRef<HTMLTrackElement>(null);
+  useEffect(()=>{if(!track.current||!captions.trim())return;const node=track.current,url=URL.createObjectURL(new Blob([captions],{type:"text/vtt"}));node.src=url;return()=>{node.removeAttribute("src");URL.revokeObjectURL(url);};},[captions,src]);
   const selected=Math.min(active,Math.max(0,cues.length-1)),cue=cues[selected],length=duration||Math.max(5,...cues.map(c=>c.end));
   const patch=(change:Partial<Cue>)=>onChange(cues.map((c,i)=>i===selected?{...c,...change}:c));
   const seek=(value:number)=>{if(video.current&&Number.isFinite(video.current.duration)){video.current.currentTime=value;setTime(value);}};
   return <s-stack gap="base">
-    {src?<div ref={stage} style={{position:"relative",maxWidth:360,margin:"auto",width:"100%",aspectRatio:"9/16",background:"#171717",borderRadius:12,overflow:"hidden"}}><video ref={video} src={src} poster={cover||undefined} controls playsInline preload="metadata" onLoadedMetadata={e=>setDuration(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)} onTimeUpdate={e=>setTime(e.currentTarget.currentTime)} style={{width:"100%",height:"100%",objectFit:"contain"}}><track kind="captions" /></video>
+    {src?<div ref={stage} style={{position:"relative",maxWidth:360,margin:"auto",width:"100%",aspectRatio:"9/16",background:"#171717",borderRadius:12,overflow:"hidden"}}><video ref={video} src={src} poster={cover||undefined} controls playsInline preload="metadata" onLoadedMetadata={e=>setDuration(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)} onTimeUpdate={e=>setTime(e.currentTarget.currentTime)} style={{width:"100%",height:"100%",objectFit:"contain"}}><track ref={track} kind="captions" label="Preview captions" /></video>
       {cue&&<button type="button" aria-label="Move product hotspot; use arrow keys" style={{position:"absolute",left:cue.x+"%",top:cue.y+"%",transform:"translate(-50%,-50%)",touchAction:"none",width:44,height:44,borderRadius:"50%",background:"#fff",border:"2px solid #008060",fontSize:22}} onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId)||!stage.current)return;const r=stage.current.getBoundingClientRect();patch({x:Math.round(Math.min(92,Math.max(8,(e.clientX-r.left)/r.width*100))),y:Math.round(Math.min(80,Math.max(8,(e.clientY-r.top)/r.height*100)))});}} onKeyDown={e=>{const d:Record<string,[number,number]>={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};if(d[e.key]){e.preventDefault();patch({x:Math.min(92,Math.max(8,cue.x+d[e.key][0])),y:Math.min(80,Math.max(8,cue.y+d[e.key][1]))});}}}>+</button>}
     </div>:<s-banner tone="info">Preview unavailable until the Shopify video is ready. Timing can still be edited numerically.</s-banner>}
     <label>Playback position · {time.toFixed(1)}s / {length.toFixed(1)}s <input style={{display:"block",width:"100%"}} type="range" min={0} max={length} step={0.1} value={Math.min(time,length)} onChange={e=>seek(Number(e.target.value))}/></label>

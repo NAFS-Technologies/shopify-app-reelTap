@@ -10,7 +10,7 @@ export async function loader({params}:LoaderFunctionArgs){
 export async function action({request,params}:ActionFunctionArgs){
   const raw=params.token||"";
   if(!await lookupIntake(raw))return page("<p>This submission link is unavailable.</p>",404);
-  if(request.headers.get("origin")!==new URL(request.url).origin)return page("<p>Open the original submission page and try again.</p>",403);
+  if(request.headers.get("origin")!==new URL(process.env.SHOPIFY_APP_URL||request.url).origin)return page("<p>Open the original submission page and try again.</p>",403);
   if(!request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))return page("<p>Invalid submission.</p>",400);
   try{
     const reader=request.body?.getReader();if(!reader)throw new Error("Missing form");

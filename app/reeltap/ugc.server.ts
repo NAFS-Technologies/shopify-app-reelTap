@@ -44,7 +44,7 @@ export async function moderateSubmission(admin:Admin,shop:string,id:string,decis
   const claim=await db.reelSubmission.updateMany({where:{shop,id,status:"pending"},data:{status:"processing"}});
   if(!claim.count)throw new Error("Submission already processing.");
   try{
-    const imported=await importSocial(admin,row.permalink);
+    const imported=await importSocial(admin,row.permalink,"",{creator:row.creator,onlyNew:true});
     await db.reelSubmission.updateMany({where:{shop,id},data:{status:imported?"imported":"duplicate"}});
   }catch(e){await db.reelSubmission.updateMany({where:{shop,id},data:{status:"pending"}});throw e;}
 }

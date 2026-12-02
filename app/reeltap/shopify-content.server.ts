@@ -45,7 +45,7 @@ async function create(admin: Admin, type: string, handle: string, values: Record
     {input:{type,handle,fields:asFields(values),...(draft?{capabilities:{publishable:{status:"DRAFT"}}}:{})}});
   return check(data.metaobjectCreate);
 }
-export async function importSocial(admin: Admin, input: string, caption = "", metadata:{cover?:string;expires?:string;creator?:string;posted?:string}={}) {
+export async function importSocial(admin: Admin, input: string, caption = "", metadata:{cover?:string;expires?:string;creator?:string;posted?:string;onlyNew?:boolean}={}) {
   const {platform,externalId,permalink} = parseSocial(input);
   const handle = handleFor(platform,externalId);
   const existing=await find(admin,VIDEO,handle);
@@ -55,7 +55,7 @@ export async function importSocial(admin: Admin, input: string, caption = "", me
   if(caption)extra.source_caption=caption.slice(0,8000);
   if(metadata.creator)extra.creator=metadata.creator.replace(/\s+/g," ").slice(0,120);
   if(metadata.posted&&Number.isFinite(Date.parse(metadata.posted)))extra.posted_at=new Date(metadata.posted).toISOString();
-  if(existing){const changed=Object.fromEntries(Object.entries(extra).filter(([key,value])=>getField(existing,key)!==value));if(Object.keys(changed).length)await patchVideo(admin,existing.id,changed);return false;}
+  if(existing){if(metadata.onlyNew)return false;const changed=Object.fromEntries(Object.entries(extra).filter(([key,value])=>getField(existing,key)!==value));if(Object.keys(changed).length)await patchVideo(admin,existing.id,changed);return false;}
   try {
     await create(admin,VIDEO,handle,{title:caption.trim().replace(/\s+/g," ").slice(0,120)|| (platform==="instagram"?"Instagram Reel":"TikTok video"),platform,permalink,external_id:externalId,imported_at:new Date().toISOString(),...extra},true);
   } catch (error) {
@@ -251,7 +251,7 @@ export async function refreshSmartPlaylists(admin:Admin,shop:string){
 }
 
 export async function patchVideo(admin:Admin,id:string,values:Record<string,string>,publish?:boolean){
-  const data=await gql<{metaobjectUpdate:Mutation}>(admin,"mutation PatchReelTap($id:ID!,$input:MetaobjectUpdateInput!){metaobjectUpdate(id:$id,metaobject:$input){metaobject{id} userErrors{message}}}",{id,input:{fields:asFields(values),...(publish===undefined?{}:{capabilities:{publishable:{status:publish?"ACTIVE":"DRAFT"}}})}});
+  const data=await gql<{metaobjectUpdate:Mutation}>(admin,"mutation PatchReelTap($id:ID!,$input:MetaobjectUpdateInput!){metaobjectUpdate(id:$id,metaobject:$input){metaobject{id} userErrors{message}}}",{id,input:{...(Object.keys(values).length?{fields:asFields(values)}:{}),...(publish===undefined?{}:{capabilities:{publishable:{status:publish?"ACTIVE":"DRAFT"}}})}});
   return check(data.metaobjectUpdate);
 }
 export async function setVideoState(admin:Admin,handle:string,publish:boolean){

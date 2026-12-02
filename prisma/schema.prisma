@@ -84,12 +84,14 @@ model ReelSale {
   orderId String
   video String
   widget String
+  productId String?
   currency String
   amountMicros BigInt
   quantity Int
   createdAt DateTime @default(now())
   @@index([shop,createdAt])
   @@index([orderId])
+  @@index([shop,productId,createdAt])
   @@index([createdAt])
 }
 

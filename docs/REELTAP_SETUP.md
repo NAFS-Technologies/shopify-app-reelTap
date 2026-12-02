@@ -50,3 +50,7 @@ Run npm run preflight with the production environment injected before deploying.
 ## Verification
 
 See [RELEASE_QA.md](RELEASE_QA.md). Do not merge or publish until dependency-backed checks, Shopify configuration and real-store acceptance pass.
+
+## Product experience update
+
+See [roadmap status](PRODUCT_ROADMAP_STATUS.md) for new workflows and limits. Deploy the new app-owned metaobject definitions and run Prisma migrations before using widget presets, social metadata, campaigns or UGC. Campaign times are UTC, scheduled by the existing cron; no exact-time guarantee. UGC submissions are public URL references (not uploaded videos) and are never published automatically. Verify provider cover use and privacy before live release. The CTA experiment is off by default and only assigns sessions with applicable consent. Product attribution is available for new/reconciled order snapshots; legacy rows can lack product IDs.

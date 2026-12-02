@@ -14,4 +14,5 @@ with sqlite3.connect(":memory:") as db:
     assert {"Session", "ReelUpload", "ReelSyncState", "ReelEvent", "ReelPixel", "ReelSale", "ReelOrder", "ReelOAuthState", "ReelTikTok", "ReelPrivacyRequest", "ReelCampaign", "ReelIntake", "ReelSubmission"} <= tables
     cols = {row[1] for row in db.execute("PRAGMA table_info(ReelOrder)")}
     assert {"redacted", "sourceUpdatedAt"} <= cols
+    assert "productId" in {row[1] for row in db.execute("PRAGMA table_info(ReelSale)")}
     print("PASS integrity_check and required tables/columns")

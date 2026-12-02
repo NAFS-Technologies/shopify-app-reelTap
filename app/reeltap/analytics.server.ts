@@ -113,14 +113,15 @@ export async function prune(){
 }
 export async function report(shop:string,days:number,offset=0){
   const until=new Date(Date.now()-offset*dayMs),since=new Date(until.getTime()-days*dayMs);
-  const [events,byVideo,sales,orders,byWidget,videoSales,widgetSales]=await Promise.all([
+  const [events,byVideo,sales,orders,byWidget,videoSales,widgetSales,productSales]=await Promise.all([
     db.reelEvent.groupBy({by:["kind"],where:{shop,createdAt:{gte:since,lt:until}},_sum:{amount:true}}),
     db.reelEvent.groupBy({by:["video","kind"],where:{shop,createdAt:{gte:since,lt:until}},_sum:{amount:true}}),
     db.reelSale.groupBy({by:["currency"],where:{shop,createdAt:{gte:since,lt:until}},_sum:{amountMicros:true,quantity:true}}),
     db.reelSale.findMany({where:{shop,createdAt:{gte:since,lt:until}},select:{orderId:true},distinct:["orderId"]}),
     db.reelEvent.groupBy({by:["widget","kind"],where:{shop,createdAt:{gte:since,lt:until}},_sum:{amount:true}}),
     db.reelSale.groupBy({by:["video","currency"],where:{shop,createdAt:{gte:since,lt:until}},_sum:{amountMicros:true,quantity:true}}),
-    db.reelSale.groupBy({by:["widget","currency"],where:{shop,createdAt:{gte:since,lt:until}},_sum:{amountMicros:true,quantity:true}})
+    db.reelSale.groupBy({by:["widget","currency"],where:{shop,createdAt:{gte:since,lt:until}},_sum:{amountMicros:true,quantity:true}}),
+    db.reelSale.groupBy({by:["productId","currency"],where:{shop,createdAt:{gte:since,lt:until},productId:{not:null}},_sum:{amountMicros:true,quantity:true}})
   ]);
   const counts=Object.fromEntries(events.map(e=>[e.kind,e._sum.amount||0]));
   const summarize=(rows:{video?:string;widget?:string;kind:string;_sum:{amount:number|null}}[],key:"video"|"widget",saleIds:string[])=>{
@@ -129,5 +130,5 @@ export async function report(shop:string,days:number,offset=0){
     for(const id of saleIds)if(!map.has(id))map.set(id,{});
     return [...map.entries()].map(([id,metrics])=>({id,metrics})).sort((a,b)=>(b.metrics.add_to_cart||0)-(a.metrics.add_to_cart||0)||(b.metrics.open||0)-(a.metrics.open||0)).slice(0,50);
   };
-  return {counts,orders:orders.length,sales:sales.map(s=>({currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0})),videos:summarize(byVideo,"video",videoSales.map(s=>s.video)),widgets:summarize(byWidget,"widget",widgetSales.map(s=>s.widget)),videoSales:videoSales.map(s=>({id:s.video,currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0})),widgetSales:widgetSales.map(s=>({id:s.widget,currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0}))};
+  return {counts,orders:orders.length,sales:sales.map(s=>({currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0})),videos:summarize(byVideo,"video",videoSales.map(s=>s.video)),widgets:summarize(byWidget,"widget",widgetSales.map(s=>s.widget)),videoSales:videoSales.map(s=>({id:s.video,currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0})),widgetSales:widgetSales.map(s=>({id:s.widget,currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0})),productSales:productSales.map(s=>({id:s.productId||"",currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0}))};
 }

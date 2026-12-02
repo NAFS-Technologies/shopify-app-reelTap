@@ -39,8 +39,9 @@ export function taggedLines(order){
     }else{const d=micros(line.total_discount??"0");if(d===null)continue;discount=d;}
     const net=retainedAmount(price,discount,original,quantity);
     if(net===null||net>9000000000000000n)continue;
-    const key=[video,widget,currency].join("|");
-    const old=groups.get(key)||{video,widget,currency,amountMicros:0n,quantity:0};
+    const rawProduct=String(line.product_id||"");const productId=/^\d{1,20}$/.test(rawProduct)?"gid://shopify/Product/"+rawProduct:null;
+    const key=[video,widget,currency,productId||""].join("|");
+    const old=groups.get(key)||{video,widget,currency,amountMicros:0n,quantity:0,...(productId?{productId}:{})};
     old.amountMicros+=net;old.quantity+=quantity;groups.set(key,old);
   }
   return [...groups.values()];
