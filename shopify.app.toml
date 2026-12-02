@@ -166,3 +166,16 @@ type = "single_line_text_field"
 [metaobjects.app.reeltap_video.fields.health_checked_at]
 name = "Last provider diagnostic"
 type = "date_time"
+
+[metaobjects.app.reeltap_product_feed]
+name = "ReelTap product feed index"
+access.admin = "merchant_read"
+access.storefront = "public_read"
+display_name_field = "product_key"
+[metaobjects.app.reeltap_product_feed.fields.product_key]
+name = "Product index key"
+type = "single_line_text_field"
+required = true
+[metaobjects.app.reeltap_product_feed.fields.videos]
+name = "Indexed video references"
+type = "list.metaobject_reference<$app:reeltap_video>"

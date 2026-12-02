@@ -3,6 +3,7 @@ import type { authenticate } from "../shopify.server";
 import { normalizeTiming,parseCaptions } from "./timing.mjs";
 import { normalizeRule,smartSelect } from "./smart.mjs";
 import db from "../db.server";
+import {productFeedHandle,mergeProductFeed} from "./product-index.mjs";
 import {safeCover} from "./library.mjs";
 import { parseSocial, instagramUsername } from "./social.mjs";
 
@@ -102,7 +103,9 @@ export async function updateVideo(admin:Admin,handle:string,title:string,playlis
   const data=await gql<{metaobjectUpdate:Mutation}>(admin,
     "mutation ReelTapUpdate($id:ID!,$input:MetaobjectUpdateInput!){metaobjectUpdate(id:$id,metaobject:$input){metaobject{id} userErrors{message}}}",
     {id:entry.id,input:{fields:asFields({title,playlist,products:JSON.stringify(ids),thumbnail:JSON.stringify(thumbnail?[thumbnail]:[]),transcript:transcript.trim(),timing:JSON.stringify(cues),captions:JSON.stringify(captionCues),caption_source:captions.trim()}),capabilities:{publishable:{status:publish?"ACTIVE":"DRAFT"}}}});
-  return check(data.metaobjectUpdate);
+  const result=check(data.metaobjectUpdate);
+  try{await syncProductIndex(admin,entry.id,videoView(entry).products,ids,publish);}catch{throw new Error("Video saved in Shopify, but the product feed index needs repair. Rebuild it from Content health.");}
+  return result;
 }
 export async function deleteVideo(admin:Admin,handle:string){
   const entry=await find(admin,VIDEO,handle);
@@ -261,10 +264,44 @@ export async function setVideoState(admin:Admin,handle:string,publish:boolean){
     const r=await gql<{node:{fileStatus?:string}|null}>(admin,"query ReadyVideo($id:ID!){node(id:$id){... on Video{fileStatus}}}",{id:getField(entry,"video_file")});
     if(r.node?.fileStatus!=="READY")throw new Error("Shopify video is not ready.");
   }
-  return patchVideo(admin,entry.id,{},publish);
+  const result=await patchVideo(admin,entry.id,{},publish);
+  try{const products=videoView(entry).products;await syncProductIndex(admin,entry.id,products,products,publish);}catch{throw new Error("Publication state saved, but the product feed index needs repair. Rebuild it from Content health.");}
+  return result;
 }
 
 async function sellingScores(shop:string){
   const rows=await db.reelSale.groupBy({by:["video"],where:{shop,createdAt:{gte:new Date(Date.now()-30*86400000)}},_sum:{quantity:true}});
   return Object.fromEntries(rows.map(row=>[row.video,row._sum.quantity||0]));
+}
+
+const PRODUCT_FEED="$app:reeltap_product_feed";
+const indexLocks=new Map<string,Promise<void>>();
+async function withProductLock(product:string,work:()=>Promise<void>){
+  const prior=indexLocks.get(product)||Promise.resolve();
+  const next=prior.catch(()=>{}).then(work);indexLocks.set(product,next);
+  try{await next;}finally{if(indexLocks.get(product)===next)indexLocks.delete(product);}
+}
+async function writeProductIndex(admin:Admin,product:string,id:string,include:boolean){
+  const handle=productFeedHandle(product);
+  await withProductLock(product,async()=>{
+    const existing=await find(admin,PRODUCT_FEED,handle);
+    if(!existing&&!include)return;
+    let previous:string[]=[];
+    if(existing){try{const parsed:unknown=JSON.parse(getField(existing,"videos")||"[]");if(Array.isArray(parsed))previous=parsed.filter((x):x is string=>typeof x==="string");}catch{/* Repair invalid index. */}}
+    const videos=mergeProductFeed(previous,id,include);
+    if(existing&&JSON.stringify(previous)===JSON.stringify(videos))return;
+    const result=await gql<{metaobjectUpsert:Mutation}>(admin,"mutation ReelTapProductFeed($handle:MetaobjectHandleInput!,$input:MetaobjectUpsertInput!){metaobjectUpsert(handle:$handle,metaobject:$input){metaobject{id} userErrors{message}}}",{handle:{type:PRODUCT_FEED,handle},input:{fields:asFields({product_key:handle,videos:JSON.stringify(videos)})}});
+    check(result.metaobjectUpsert);
+  });
+}
+async function syncProductIndex(admin:Admin,id:string,oldProducts:string[],newProducts:string[],published:boolean){
+  for(const product of new Set([...oldProducts,...newProducts])){
+    await writeProductIndex(admin,product,id,published&&newProducts.includes(product));
+  }
+}
+export async function runProductIndexBatch(admin:Admin,after:string|null){
+  const page=await listVideos(admin,after,10);
+  let indexed=0;
+  for(const entry of page.nodes){const video=videoView(entry);await syncProductIndex(admin,video.id,[],video.products,video.published);indexed++;}
+  return {cursor:page.pageInfo.hasNextPage?page.pageInfo.endCursor:null,indexed};
 }

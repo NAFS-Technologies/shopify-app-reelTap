@@ -11,5 +11,5 @@ export async function action({request,params}:ActionFunctionArgs){
     if(data.intent==="begin")return Response.json(await beginCustomerUpload(token,{name:String(data.name||""),mime:String(data.mime||""),size:Number(data.size),creator:String(data.creator||""),rights:data.rights===true}),{headers});
     if(data.intent==="finish")return Response.json(await finishCustomerUpload(token,String(data.submission||"")),{headers});
     return Response.json({error:"Unknown operation."},{status:400,headers});
-  }catch(e){return Response.json({error:e instanceof Error?e.message:"Upload failed."},{status:400,headers});}
+  }catch{return Response.json({error:"Upload unavailable or failed. Check the file and try again, or contact the store."},{status:400,headers});}
 }

@@ -48,6 +48,7 @@ model ReelSyncState {
   shop String @id
   cursor String?
   healthCursor String?
+  indexCursor String?
   lastRun DateTime?
   nextRun DateTime @default(now())
   lockedUntil DateTime?
