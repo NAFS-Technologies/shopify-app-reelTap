@@ -159,3 +159,10 @@ required = true
 name = "Widget configuration"
 type = "json"
 required = true
+
+[metaobjects.app.reeltap_video.fields.health_status]
+name = "Provider health status"
+type = "single_line_text_field"
+[metaobjects.app.reeltap_video.fields.health_checked_at]
+name = "Last provider diagnostic"
+type = "date_time"

@@ -47,6 +47,7 @@ model ReelUpload {
 model ReelSyncState {
   shop String @id
   cursor String?
+  healthCursor String?
   lastRun DateTime?
   nextRun DateTime @default(now())
   lockedUntil DateTime?
