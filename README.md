@@ -29,3 +29,5 @@ Link a development app and store with Shopify CLI before installing. See [config
 - Shopify-hosted pricing page and Partner subscription status integration.
 
 This branch is a release candidate implementation, not an installed, audited, or App Store-approved application. Provider credentials, pricing configuration, dependency-backed checks and development-store acceptance remain release gates.
+
+See [product experience roadmap status](docs/PRODUCT_ROADMAP_STATUS.md) for newly implemented workflows and outstanding feature limits.

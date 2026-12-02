@@ -1,0 +1,8 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {normalizeWidget,widgetDefaults,contrast,validPresetHandle} from "../app/reeltap/widget.mjs";
+import {libraryQuery,safeVideoHandles,safeCover,validSchedule,matchesVideo} from "../app/reeltap/library.mjs";
+test("presets validate colors, bounds, layout, and contrast",()=>{const s=normalizeWidget(widgetDefaults);assert.equal(s.mobile,"2.25");assert.equal(s.accentText,"#ffffff");assert.throws(()=>normalizeWidget({...s,gap:-1}));assert.throws(()=>normalizeWidget({...s,text:"#ffffff"}));assert.throws(()=>normalizeWidget({...s,layout:"<script>"}));assert.equal(contrast("#000000","#ffffff"),21);assert.equal(validPresetHandle("home-videos"),true);});
+test("search quoting cannot inject an extra Shopify search clause",()=>{assert.equal(libraryQuery('a" OR status:active'),'display_name:"a\\" OR status:active"');assert.equal(libraryQuery(""),null);});
+test("cover URLs are HTTPS and provider-host constrained",()=>{assert.ok(safeCover("https://p16-sign.tiktokcdn-us.com/image"));assert.equal(safeCover("https://tiktokcdn-us.com.evil.test/image"),"");assert.equal(safeCover("http://cdn.shopify.com/image"),"");});
+test("bulk handles and scheduling are validated",()=>{const h="shopify-"+"a".repeat(32);assert.deepEqual(safeVideoHandles([h,h]),[h]);assert.throws(()=>safeVideoHandles(["bad"]));assert.equal(matchesVideo({published:true,platform:"tiktok"},"published","tiktok"),true);assert.throws(()=>validSchedule("2027-01-02T00:00:00Z","2027-01-01T00:00:00Z",0));assert.equal(validSchedule("2027-01-01T00:00:00Z","",0).start,"2027-01-01T00:00:00.000Z");});

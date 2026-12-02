@@ -1,0 +1,2 @@
+CREATE TABLE "ReelCampaign" ("shop" TEXT NOT NULL,"handle" TEXT NOT NULL,"startAt" DATETIME,"endAt" DATETIME,"startDone" BOOLEAN NOT NULL DEFAULT false,"endDone" BOOLEAN NOT NULL DEFAULT false,"lockedUntil" DATETIME,"nextAttempt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,"status" TEXT NOT NULL DEFAULT 'scheduled',"updatedAt" DATETIME NOT NULL,PRIMARY KEY("shop","handle"));
+CREATE INDEX "ReelCampaign_shop_nextAttempt_idx" ON "ReelCampaign"("shop","nextAttempt");

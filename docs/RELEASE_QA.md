@@ -26,3 +26,13 @@
 - [ ] Configure secure persistent hosting, backups, secret rotation, cron, monitoring and recovery.
 
 The current environment cannot resolve github.com or registry.npmjs.org, and GitHub reports zero CI runs. PR #1 is ready for review to trigger CI; merge still requires successful build and review. No CI or production-store pass is claimed until actual results are recorded. Pricing, provider approvals and deployment are external release dependencies. Run npm run preflight to identify missing production configuration.
+
+## Product experience regression gates
+
+- [ ] Verify global search, filters and cursor navigation against large libraries; bulk partial failures and Shopify API throttling.
+- [ ] Verify preset metaobjects, merchant theme settings fallback, responsive previews, color contrast, all layouts, consent-gated covers and translations in Shopify.
+- [ ] Test native preview, timeline, captions, hotspot drag/keyboard placement and actual video aspect ratios.
+- [ ] Validate social history cursors, expired thumbnails, duplicate behavior and provider permission errors.
+- [ ] Test scheduler campaign timing, expiry, retries, cancellation and UGC intake abuse prevention/moderation.
+- [ ] Test in-player bag removal, real themes, consent withdrawal, CTA experiment assignment, product attribution and formula-safe CSV.
+- [ ] Repeat dependency-backed CI, Shopify CLI validation, live store and device accessibility testing before production.

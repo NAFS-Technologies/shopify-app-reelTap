@@ -20,18 +20,19 @@ export async function action({request}:ActionFunctionArgs){
     if(intent==="tiktok-start")return {error:false,message:"Open the TikTok authorization page, then return here.",authorize:await startTikTok(session.shop)};
     if(intent==="tiktok-confirm"){await confirmTikTok(session.shop);return {error:false,message:"TikTok connected. Sync now or wait for the configured scheduler."};}
     if(intent==="tiktok-disconnect"){const revoked=await disconnectTikTok(session.shop);return {error:false,message:revoked?"TikTok disconnected.":"Local connection removed. Revoke ReelTap in TikTok settings if it is still listed."};}
-    if(intent==="tiktok-sync"){const result=await syncTikTok(admin,session.shop);return {error:false,message:result.added+" imported, "+result.skipped+" skipped."};}
+    if(intent==="tiktok-sync"){const raw=String(f.get("after")||"");if(raw&&!/^\d{1,16}$/.test(raw))throw new Error("Invalid TikTok page.");const after=raw?Number(raw):undefined;if(after!==undefined&&!Number.isSafeInteger(after))throw new Error("Invalid TikTok cursor.");const result=await syncTikTok(admin,session.shop,after);return {error:false,message:result.added+" imported, "+result.skipped+" skipped.",tiktokNext:result.next};}
     if(intent==="remove"){await removeSource(admin,username);return {error:false,message:"Source removed. Existing drafts remain."};}
     if(intent!=="sync")throw new Error("Unknown action.");
     const existing=await listSources(admin);
     if(!existing.nodes.some(s=>getField(s,"username")===username.trim().replace(/^@/,"").toLowerCase())&&String(f.get("rights"))!=="true")throw new Error("Confirm your permission to display this account’s content.");
-    const result=await syncInstagram(admin,username);
+    const result=await syncInstagram(admin,username,String(f.get("after")||""));
     await saveSource(admin,username);
-    return {error:false,message:result.added+" imported, "+result.skipped+" already in library."};
+    return {error:false,message:result.added+" imported, "+result.skipped+" already in library.",instagramNext:result.next,instagramSource:username};
   }catch(error){return {error:true,message:error instanceof Error?error.message:"Sync failed."};}
 }
 export default function Integrations(){
   const {configured,sources,sync,tiktok}=useLoaderData<typeof loader>(), f=useFetcher<typeof action>(),[username,setUsername]=useState(""),[rights,setRights]=useState(false);
+  const instagramNext=f.data&&"instagramNext" in f.data?f.data.instagramNext:null,instagramSource=f.data&&"instagramSource" in f.data?f.data.instagramSource:null,tiktokNext=f.data&&"tiktokNext" in f.data?f.data.tiktokNext:null;
   return <s-page heading="Integrations">
     <s-section heading="Instagram">
       {sync&&<s-paragraph>Scheduled refresh: {sync.status}. Last run: {sync.lastRun?new Date(sync.lastRun).toLocaleString():"Not yet"}. Next eligible run: {new Date(sync.nextRun).toLocaleString()}.</s-paragraph>}
@@ -42,6 +43,7 @@ export default function Integrations(){
         <s-checkbox label="I have permission to display videos from this account." checked={rights} onChange={e=>setRights(e.currentTarget.checked)}/>
         <s-button variant="primary" disabled={!configured||!username.trim()||!rights||f.state!=="idle"} onClick={()=>f.submit({intent:"sync",username,rights:String(rights)},{method:"POST"})}>Fetch new videos</s-button>
         {f.data&&<s-banner tone={f.data.error?"critical":"success"}>{f.data.message}</s-banner>}
+        {instagramNext&&instagramSource&&<s-button disabled={f.state!=="idle"} onClick={()=>f.submit({intent:"sync",username:instagramSource,after:instagramNext,rights:"true"},{method:"POST"})}>Import older Instagram posts</s-button>}
         {sources.map(name=><s-stack key={name} direction="inline" gap="base"><s-text>@{name}</s-text><s-button disabled={!configured||f.state!=="idle"} onClick={()=>f.submit({intent:"sync",username:name},{method:"POST"})}>Sync now</s-button><s-button disabled={f.state!=="idle"} onClick={()=>f.submit({intent:"remove",username:name},{method:"POST"})}>Disconnect</s-button></s-stack>)}
       </s-stack>
     </s-section>
@@ -59,6 +61,7 @@ export default function Integrations(){
           {(tiktok.connected||tiktok.pending)&&<s-button disabled={f.state!=="idle"} onClick={()=>f.submit({intent:"tiktok-disconnect"},{method:"POST"})}>Disconnect</s-button>}
           <s-link href="/app/import">Import video links</s-link>
         </s-stack>
+        {tiktokNext&&<s-button disabled={f.state!=="idle"} onClick={()=>f.submit({intent:"tiktok-sync",after:String(tiktokNext)},{method:"POST"})}>Import older TikTok posts</s-button>}
         {f.data&&"authorize" in f.data&&f.data.authorize&&<s-link href={f.data.authorize} target="_blank">Authorize on TikTok (opens a new tab)</s-link>}
       </s-stack>
     </s-section>

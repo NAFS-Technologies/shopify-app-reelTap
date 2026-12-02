@@ -129,3 +129,33 @@ type = "single_line_text_field"
 [metaobjects.app.reeltap_playlist.fields.rule_value]
 name = "Rule value"
 type = "single_line_text_field"
+
+[metaobjects.app.reeltap_video.fields.source_caption]
+name = "Original social caption"
+type = "multi_line_text_field"
+[metaobjects.app.reeltap_video.fields.creator]
+name = "Creator"
+type = "single_line_text_field"
+[metaobjects.app.reeltap_video.fields.posted_at]
+name = "Social publication date"
+type = "date_time"
+[metaobjects.app.reeltap_video.fields.social_cover]
+name = "Provider cover URL"
+type = "url"
+[metaobjects.app.reeltap_video.fields.cover_expires]
+name = "Provider cover expiry"
+type = "date_time"
+
+[metaobjects.app.reeltap_widget]
+name = "ReelTap widget preset"
+access.admin = "merchant_read"
+access.storefront = "public_read"
+display_name_field = "title"
+[metaobjects.app.reeltap_widget.fields.title]
+name = "Name"
+type = "single_line_text_field"
+required = true
+[metaobjects.app.reeltap_widget.fields.config]
+name = "Widget configuration"
+type = "json"
+required = true

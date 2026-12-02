@@ -28,11 +28,11 @@ export default function Overview(){
       </s-stack>
     </s-section>
     <s-section heading="Performance · last 30 days"><s-stack direction="inline" gap="base"><s-box padding="base" borderWidth="base" borderRadius="base"><s-text>Player opens</s-text><s-heading>{stats.counts.open||0}</s-heading></s-box><s-box padding="base" borderWidth="base" borderRadius="base"><s-text>Items added</s-text><s-heading>{stats.counts.add_to_cart||0}</s-heading></s-box><s-box padding="base" borderWidth="base" borderRadius="base"><s-text>Tagged paid orders</s-text><s-heading>{stats.orders}</s-heading></s-box></s-stack><s-link href="/app/analytics">View analytics</s-link></s-section>
-    <s-section heading="Get started">
+    <s-section heading="Setup checklist">
       <s-ordered-list>
-        <s-list-item>Import a public Reel, TikTok video, or a video from Shopify Files.</s-list-item>
-        <s-list-item>Tag products and publish a video.</s-list-item>
-        <s-list-item>Add a ReelTap app block in the theme editor.</s-list-item>
+        <s-list-item>{videos.length?"Video library created":"Import your first video"} · <s-link href="/app/import">Add videos</s-link></s-list-item>
+        <s-list-item>{published?"Published videos available":"Tag products and publish"} · <s-link href="/app/videos">Manage library</s-link></s-list-item>
+        <s-list-item>Set up storefront placement · <s-link href="/app/additional">Widgets</s-link></s-list-item>
       </s-ordered-list>
     </s-section>
   </s-page>;

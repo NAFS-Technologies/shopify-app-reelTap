@@ -84,12 +84,14 @@ model ReelSale {
   orderId String
   video String
   widget String
+  productId String?
   currency String
   amountMicros BigInt
   quantity Int
   createdAt DateTime @default(now())
   @@index([shop,createdAt])
   @@index([orderId])
+  @@index([shop,productId,createdAt])
   @@index([createdAt])
 }
 
@@ -121,4 +123,40 @@ model ReelPrivacyRequest {
   resolvedAt DateTime?
   @@index([shop,createdAt])
   @@index([resolvedAt])
+}
+
+model ReelCampaign {
+  shop String
+  handle String
+  startAt DateTime?
+  endAt DateTime?
+  startDone Boolean @default(false)
+  endDone Boolean @default(false)
+  lockedUntil DateTime?
+  nextAttempt DateTime @default(now())
+  status String @default("scheduled")
+  updatedAt DateTime @updatedAt
+  @@id([shop,handle])
+  @@index([shop,nextAttempt])
+}
+
+model ReelIntake {
+  id String @id
+  shop String
+  expiresAt DateTime
+  revoked Boolean @default(false)
+  count Int @default(0)
+  @@index([shop])
+  @@index([expiresAt])
+}
+model ReelSubmission {
+  id String @id
+  shop String
+  permalink String
+  creator String
+  rights Boolean
+  status String @default("pending")
+  createdAt DateTime @default(now())
+  @@unique([shop,permalink])
+  @@index([shop,createdAt])
 }

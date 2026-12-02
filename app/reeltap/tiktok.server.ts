@@ -85,20 +85,20 @@ export async function disconnectTikTok(shop:string){
   await db.$transaction([db.reelTikTok.deleteMany({where:{shop}}),db.reelOAuthState.deleteMany({where:{shop}})]);
   return revoked;
 }
-export async function syncTikTok(admin:Admin,shop:string){
+export async function syncTikTok(admin:Admin,shop:string,after?:number){
   const access=await accessToken(shop);
-  let added=0,skipped=0,cursor:number|undefined;
-  for(let page=0;page<3;page++){
-    const res=await fetch("https://open.tiktokapis.com/v2/video/list/?fields=id,share_url,title,video_description,create_time",{method:"POST",headers:{Authorization:"Bearer "+access,"Content-Type":"application/json"},body:JSON.stringify({max_count:20,...(cursor?{cursor}:{})}),signal:AbortSignal.timeout(15000),redirect:"error"});
-    const body=await res.json() as {data?:{videos?:{id:string;share_url:string;title?:string;video_description?:string}[];cursor?:number;has_more?:boolean};error?:{code:string}};
+  let added=0,skipped=0,cursor:number|undefined=after,next:number|null=null;
+  for(let page=0;page<(after?1:3);page++){
+    const res=await fetch("https://open.tiktokapis.com/v2/video/list/?fields=id,share_url,title,video_description,create_time,cover_image_url",{method:"POST",headers:{Authorization:"Bearer "+access,"Content-Type":"application/json"},body:JSON.stringify({max_count:20,...(cursor?{cursor}:{})}),signal:AbortSignal.timeout(15000),redirect:"error"});
+    const body=await res.json() as {data?:{videos?:{id:string;share_url:string;title?:string;video_description?:string;create_time?:number;cover_image_url?:string}[];cursor?:number;has_more?:boolean};error?:{code:string}};
     if(!res.ok||body.error?.code!=="ok"||!Array.isArray(body.data?.videos))throw new Error("TikTok video listing failed. Check authorized permissions.");
     for(const video of body.data.videos){
       try{const parsed=parseSocial(video.share_url);if(parsed.platform!=="tiktok"||parsed.externalId!==video.id){skipped++;continue;}}catch{skipped++;continue;}
-      if(await importSocial(admin,video.share_url,video.title||video.video_description||""))added++;else skipped++;
+      if(await importSocial(admin,video.share_url,video.video_description||video.title||"",{creator:new URL(video.share_url).pathname.split("/")[1]?.replace(/^@/,""),cover:video.cover_image_url,expires:new Date(Date.now()+5*3600000).toISOString(),posted:Number.isFinite(video.create_time)&&Number(video.create_time)>0?new Date(Number(video.create_time)*1000).toISOString():undefined}))added++;else skipped++;
     }
-    if(!body.data.has_more||!Number.isSafeInteger(body.data.cursor)||body.data.cursor===cursor)break;
-    cursor=body.data.cursor;
+    if(!body.data.has_more||!Number.isSafeInteger(body.data.cursor)||body.data.cursor===cursor){next=null;break;}
+    cursor=body.data.cursor;next=cursor??null;
   }
   await db.reelTikTok.updateMany({where:{shop},data:{lastSync:new Date()}});
-  return {added,skipped};
+  return {added,skipped,next};
 }
