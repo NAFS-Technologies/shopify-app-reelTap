@@ -27,7 +27,7 @@ export default function Analytics(){
   const format=(rows:{id:string;currency:string;amount:number}[],id:string)=>rows.filter(r=>r.id===id).map(r=>r.amount.toLocaleString(undefined,{style:"currency",currency:r.currency})).join(" · ")||"—";
   const exportCSV=()=>{const rows=[["Video","Title","Impressions","Opens","Plays","Items added","Paid merchandise"],...data.videos.map(v=>[v.id,names[v.id]||v.id,v.metrics.impression||0,v.metrics.open||0,v.metrics.play||0,v.metrics.add_to_cart||0,format(data.videoSales,v.id)])];const url=URL.createObjectURL(new Blob([csvRows(rows)],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="reeltap-video-performance-"+days+"-days.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
   const change=prior?percentChange(c.open||0,prior.counts.open||0):null;
-  return <s-page heading="Analytics"><s-button slot="primary-action" onClick={exportCSV}>Export CSV</s-button>
+  return <s-page heading="Analytics"><s-section><s-link href="/app/reports">Weekly reports and notifications</s-link></s-section><s-button slot="primary-action" onClick={exportCSV}>Export CSV</s-button>
     <s-section heading="Tracking">
       <s-paragraph>When tracking is enabled, engagement is collected through Shopify’s analytics-consent gate. Cart-line attribution requires both analytics and marketing processing permission and is estimated from authenticated order webhooks. Disabling tracking stops new attribution, while previously attributed orders can still be reconciled.</s-paragraph>
       <s-stack direction="inline" gap="base"><s-badge tone={pixel.enabled&&pixel.configured?"success":"neutral"}>{pixel.enabled&&pixel.configured?"Pixel active":"Pixel inactive or setup required"}</s-badge>

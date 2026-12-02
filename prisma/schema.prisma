@@ -211,3 +211,22 @@ model ReelOperation {
   checkedAt DateTime @default(now())
   @@id([shop,kind])
 }
+
+model ReelWeeklyReport {
+ shop String
+ week String
+ startAt DateTime
+ summary String
+ createdAt DateTime @default(now())
+ @@id([shop,week])
+ @@index([startAt])
+}
+model ReelCommissionSnapshot {
+ shop String
+ week String
+ startAt DateTime
+ summary String
+ createdAt DateTime @default(now())
+ @@id([shop,week])
+ @@index([startAt])
+}
