@@ -2,7 +2,7 @@
   if (window.__reeltapInitialized) return;
   window.__reeltapInitialized = true;
   const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let activeDialog = null, savedOverflow = "", sharedOpened=false, privacyRequested=false, activePreview=null, mutedPreference=true;
+  let cartBusy=false,activeDialog = null, savedOverflow = "", sharedOpened=false, privacyRequested=false, activePreview=null, mutedPreference=true;
   const stopPreview=()=>{if(activePreview){activePreview.pause();activePreview.remove();activePreview=null;}};
   const resumePositions=new Map();
   const permission=(purpose)=>{
@@ -39,8 +39,10 @@
     const progress=dialog.querySelector("[data-rt-progress]"),bag=dialog.querySelector(".rt-bag"),bagBody=dialog.querySelector("[data-rt-bag]");
     const cartRoot=()=>window.Shopify?.routes?.root||"/";
     const cartRequest=async()=>{const r=await fetch(cartRoot()+"cart.js",{headers:{Accept:"application/json"}});if(!r.ok)throw new Error("Cart unavailable");return r.json();};
+    const cartMode=root.dataset.rtCartAdapter||"dawn";
+    const sectionFields=()=>cartMode==="dawn"?{sections:["cart-drawer","cart-icon-bubble"],sections_url:location.pathname}:{};
     function refreshThemeCart(sections,cart){
-      try{
+      if(cartMode==="dawn")try{
         if(typeof sections?.["cart-icon-bubble"]==="string"){
           const doc=new DOMParser().parseFromString(sections["cart-icon-bubble"],"text/html"),fresh=doc.querySelector("#cart-icon-bubble"),current=document.querySelector("#cart-icon-bubble");
           if(fresh&&current)current.replaceChildren(...fresh.childNodes);
@@ -55,10 +57,37 @@
         }
       }catch{/* Theme-specific rendering is best effort. */}
       document.dispatchEvent(new CustomEvent("reeltap:cart-updated",{detail:{cart,sections:sections||{}}}));
-      document.dispatchEvent(new CustomEvent("cart:refresh",{bubbles:true,detail:{cart,source:"reeltap"}}));
+      if(cartMode==="events")document.dispatchEvent(new CustomEvent("cart:refresh",{bubbles:true,detail:{cart,source:"reeltap"}}));
     }
-    function renderBag(cart){if(!bagBody)return;bagBody.replaceChildren();for(const item of (cart.items||[]).slice(0,100)){const row=document.createElement("div");row.className="rt-bag-row";const name=document.createElement("span");name.textContent=(item.product_title||item.title||"Product")+" × "+item.quantity;const remove=document.createElement("button");remove.type="button";remove.textContent=t("remove","Remove");remove.setAttribute("aria-label","Remove "+name.textContent);remove.addEventListener("click",async()=>{remove.disabled=true;try{const response=await fetch(cartRoot()+"cart/change.js",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({id:item.key,quantity:0,sections:["cart-drawer","cart-icon-bubble"],sections_url:location.pathname})});if(!response.ok)throw new Error("Cart update failed");const updated=await response.json();renderBag(updated);refreshThemeCart(updated.sections,updated);status.textContent=t("cart_updated","Cart updated.");}catch{status.textContent=t("cart_error","Could not update cart.");remove.disabled=false;}});row.append(name,remove);bagBody.append(row);}if(!cart.items?.length)bagBody.textContent=t("empty_bag","Your bag is empty.");}
-    bag?.addEventListener("toggle",()=>{if(bag.open)cartRequest().then(renderBag).catch(()=>{if(bagBody)bagBody.textContent=t("cart_unavailable","Cart unavailable. Open your cart to continue.");});});
+    let bagEpoch=0;
+    function renderBag(cart){
+      if(!bagBody)return;bagEpoch++;bagBody.replaceChildren();
+      for(const item of (cart.items||[]).slice(0,100)){
+        const row=document.createElement("div");row.className="rt-bag-row";
+        const name=document.createElement("span");name.textContent=(item.product_title||item.title||"Product")+" × "+item.quantity;
+        const actions=document.createElement("div");actions.className="rt-bag-actions";
+        const make=(text,label,quantity)=>{const button=document.createElement("button");button.type="button";button.textContent=text;button.setAttribute("aria-label",label+" "+name.textContent);button.addEventListener("click",()=>changeLine(item.key,quantity,button));return button;};
+        actions.append(make("−",t("decrease","Decrease quantity of"),Math.max(0,item.quantity-1)),make("+",t("increase","Increase quantity of"),item.quantity+1),make(t("remove","Remove"),t("remove","Remove"),0));
+        row.append(name,actions);bagBody.append(row);
+      }
+      if(!cart.items?.length)bagBody.textContent=t("empty_bag","Your bag is empty.");
+    }
+    async function changeLine(key,quantity,button){
+      if(cartBusy||typeof key!=="string"||!Number.isInteger(quantity)||quantity<0||quantity>999)return;
+      cartBusy=true;adding=true;button.disabled=true;
+      try{
+        const r=await fetch(cartRoot()+"cart/change.js",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({id:key,quantity,...sectionFields()})});
+        if(!r.ok)throw new Error("Cart update failed");
+        const cart=await r.json();renderBag(cart);refreshThemeCart(cart.sections,cart);status.textContent=t("cart_updated","Cart updated.");
+        if(dialog.open&&bag?.open)bag.querySelector("summary")?.focus();
+      }catch{status.textContent=t("cart_error","Could not update cart.");}
+      finally{cartBusy=false;adding=false;button.disabled=false;}
+    }
+    bag?.addEventListener("toggle",()=>{
+      if(!bag.open)return;
+      const epoch=++bagEpoch;
+      cartRequest().then(cart=>{if(epoch===bagEpoch&&bag.open)renderBag(cart);}).catch(()=>{if(epoch===bagEpoch&&bagBody)bagBody.textContent=t("cart_unavailable","Cart unavailable. Open your cart to continue.");});
+    });
     let index = 0, trigger = null, touch = null, flushWatch = () => {}, disposeProvider=()=>{};
     const tracking=root.dataset.rtTracking==="true";let widget=root.dataset.rtWidget;
     let strings={};try{strings=JSON.parse(root.dataset.rtStrings||"{}");}catch{}
@@ -279,13 +308,13 @@
     });
     let adding = false;
     async function addItems(items,button) {
-      if(adding)return;
-      adding=true; button.disabled = true; status.textContent = t("adding","Adding to cart…");
+      if(adding||cartBusy)return;
+      cartBusy=true;adding=true; button.disabled = true; status.textContent = t("adding","Adding to cart…");
       const videoId=slides[index]?.dataset.rtVideo;
       const tagged=tracking&&permission("attribution")&&videoId&&widget?items.map(item=>({...item,properties:{_reeltap_video:videoId,_reeltap_widget:widget}})):items;
       try {
         const rootUrl = window.Shopify?.routes?.root || "/";
-        const res = await fetch(rootUrl + "cart/add.js", {method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({items:tagged,sections:["cart-drawer","cart-icon-bubble"],sections_url:location.pathname})});
+        const res = await fetch(rootUrl + "cart/add.js", {method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({items:tagged,...sectionFields()})});
         if (!res.ok) throw new Error("Cart request failed");
         const added=await res.json().catch(()=>null);
         const cart = await fetch(rootUrl + "cart.js").then(r => r.ok ? r.json() : null).catch(() => null);
@@ -294,7 +323,7 @@
         emit("add_to_cart",videoId,items.length);emitExperiment("experiment_cart",videoId);
         status.textContent = t("added","Added to cart. Continue watching or view your cart.");
       } catch { status.textContent = t("add_failed","Could not add to cart. Check availability or try again."); }
-      finally { button.disabled = false; adding=false; }
+      finally { button.disabled = false; adding=false;cartBusy=false; }
     }
     root.addEventListener("reeltap:pause-prefetch",releasePrefetch);
     root.addEventListener("reeltap:dispose", () => {pageRequest?.abort(); if(dialog.open) dialog.close(); });
