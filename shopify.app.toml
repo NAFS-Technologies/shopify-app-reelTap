@@ -1,6 +1,6 @@
 # This file stores configurations for your Shopify app.
-client_id = "654dce692b17db88dcb591cd16572d99"
-name = "ReelTap"
+client_id = "8d581a7139d539009f4e299609454aa3"
+name = "ReelTap for Aura"
 application_url = "https://reeltap.stores.nafs.tech"
 embedded = true
 
