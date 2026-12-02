@@ -1,0 +1,129 @@
+import { createHash } from "node:crypto";
+import type { authenticate } from "../shopify.server";
+import { parseSocial, instagramUsername } from "./social.mjs";
+
+type Admin = Awaited<ReturnType<typeof authenticate.admin>>["admin"];
+type Field = { key: string; value: string | null };
+type Entry = { id: string; handle: string; fields: Field[]; capabilities: { publishable: { status: string } | null } };
+type Page<T> = { nodes: T[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } };
+type Mutation = { metaobject: { id: string } | null; userErrors: { message: string }[] };
+const VIDEO = "$app:reeltap_video";
+const SOURCE = "$app:reeltap_source";
+const fields = "id handle fields { key value } capabilities { publishable { status } }";
+export const getField = (entry: Entry, key: string) => entry.fields.find(f => f.key === key)?.value || "";
+const handleFor = (platform: string, id: string) => platform + "-" + createHash("sha256").update(id).digest("hex").slice(0, 32);
+async function gql<T>(admin: Admin, query: string, variables: Record<string, unknown> = {}): Promise<T> {
+  const response = await admin.graphql(query, { variables });
+  const body = await response.json() as { data?: T; errors?: { message: string }[] };
+  if (!response.ok || body.errors?.length || !body.data) throw new Error("Shopify could not complete the request. Check permissions and app deployment.");
+  return body.data;
+}
+function check(result: Mutation) {
+  if (result.userErrors.length || !result.metaobject) throw new Error(result.userErrors.map(e => e.message).join("; ") || "Shopify did not save the record.");
+  return result.metaobject;
+}
+async function list(admin: Admin, type: string, after: string | null = null) {
+  const data = await gql<{ metaobjects: Page<Entry> }>(admin,
+    "query ReelTapEntries($type:String!, $after:String){metaobjects(type:$type,first:50,after:$after){nodes{" + fields + "} pageInfo{hasNextPage endCursor}}}", {type,after});
+  return data.metaobjects;
+}
+export const listVideos = (admin: Admin, after: string | null = null) => list(admin, VIDEO, after);
+export const listSources = (admin: Admin) => list(admin, SOURCE);
+async function find(admin: Admin, type: string, handle: string) {
+  const data = await gql<{ metaobjectByHandle: Entry | null }>(admin,
+    "query ReelTapFind($handle:MetaobjectHandleInput!){metaobjectByHandle(handle:$handle){" + fields + "}}", {handle:{type,handle}});
+  return data.metaobjectByHandle;
+}
+const asFields = (values: Record<string,string>) => Object.entries(values).map(([key,value])=>({key,value}));
+async function create(admin: Admin, type: string, handle: string, values: Record<string,string>, draft: boolean) {
+  const data = await gql<{ metaobjectCreate: Mutation }>(admin,
+    "mutation ReelTapCreate($input:MetaobjectCreateInput!){metaobjectCreate(metaobject:$input){metaobject{id} userErrors{message}}}",
+    {input:{type,handle,fields:asFields(values),...(draft?{capabilities:{publishable:{status:"DRAFT"}}}:{})}});
+  return check(data.metaobjectCreate);
+}
+export async function importSocial(admin: Admin, input: string, caption = "") {
+  const {platform,externalId,permalink} = parseSocial(input);
+  const handle = handleFor(platform,externalId);
+  if (await find(admin,VIDEO,handle)) return false;
+  try {
+    await create(admin,VIDEO,handle,{title:caption.trim().replace(/\s+/g," ").slice(0,120)|| (platform==="instagram"?"Instagram Reel":"TikTok video"),platform,permalink,external_id:externalId},true);
+  } catch (error) {
+    if (await find(admin,VIDEO,handle)) return false;
+    throw error;
+  }
+  return true;
+}
+export async function listFiles(admin: Admin) {
+  const data = await gql<{files:Page<{id:string;alt:string|null;fileStatus:string;__typename:string}>}>(admin,
+    "query ReelTapFiles{files(first:50,query:\"media_type:VIDEO\",sortKey:CREATED_AT,reverse:true){nodes{__typename id alt fileStatus} pageInfo{hasNextPage endCursor}}}");
+  return data.files.nodes.filter(f=>f.__typename==="Video"&&f.fileStatus==="READY");
+}
+export async function importFile(admin: Admin, id: string, title: string) {
+  if (!/^gid:\/\/shopify\/Video\/\d+$/.test(id)) throw new Error("Select a Shopify video.");
+  const data = await gql<{node:{__typename:string;fileStatus:string}|null}>(admin,
+    "query ReelTapFile($id:ID!){node(id:$id){__typename ... on Video{fileStatus}}}",{id});
+  if(data.node?.__typename!=="Video"||data.node.fileStatus!=="READY") throw new Error("Video is not ready or does not belong to this store.");
+  const handle=handleFor("shopify",id);
+  if(await find(admin,VIDEO,handle))return false;
+  await create(admin,VIDEO,handle,{title:title.trim().replace(/\s+/g," ").slice(0,120)||"Shopify video",platform:"shopify",video_file:id,external_id:id},true);
+  return true;
+}
+export async function updateVideo(admin:Admin,handle:string,title:string,playlist:string,products:string[],publish:boolean) {
+  const entry=await find(admin,VIDEO,handle);
+  if(!entry)throw new Error("Video no longer exists.");
+  title=title.trim();playlist=playlist.trim();
+  if(!title||title.length>120||/[\r\n]/.test(title)||playlist.length>80||/[\r\n]/.test(playlist))throw new Error("Enter a title (1–120 characters) and optional playlist (up to 80 characters).");
+  if(products.length>10||products.some(id=>!/^gid:\/\/shopify\/Product\/\d+$/.test(id)))throw new Error("Choose at most 10 products.");
+  const ids=[...new Set(products)];
+  if(ids.length){
+    const data=await gql<{nodes:({id:string;__typename:string}|null)[]}>(admin,"query ReelTapProducts($ids:[ID!]!){nodes(ids:$ids){__typename id}}",{ids});
+    if(data.nodes.length!==ids.length||data.nodes.some(n=>n?.__typename!=="Product"))throw new Error("One or more products are unavailable.");
+  }
+  const data=await gql<{metaobjectUpdate:Mutation}>(admin,
+    "mutation ReelTapUpdate($id:ID!,$input:MetaobjectUpdateInput!){metaobjectUpdate(id:$id,metaobject:$input){metaobject{id} userErrors{message}}}",
+    {id:entry.id,input:{fields:asFields({title,playlist,products:JSON.stringify(ids)}),capabilities:{publishable:{status:publish?"ACTIVE":"DRAFT"}}}});
+  return check(data.metaobjectUpdate);
+}
+export async function deleteVideo(admin:Admin,handle:string){
+  const entry=await find(admin,VIDEO,handle);
+  if(!entry) return;
+  const data=await gql<{metaobjectDelete:{deletedId:string|null;userErrors:{message:string}[]}}>(admin,
+    "mutation ReelTapDelete($id:ID!){metaobjectDelete(id:$id){deletedId userErrors{message}}}",{id:entry.id});
+  if(data.metaobjectDelete.userErrors.length)throw new Error(data.metaobjectDelete.userErrors.map(e=>e.message).join("; "));
+}
+export function videoView(entry:Entry){
+  let products:string[]=[];
+  try{const parsed:unknown=JSON.parse(getField(entry,"products")||"[]");if(Array.isArray(parsed))products=parsed.filter((p):p is string=>typeof p==="string");}catch{/* corrupted references can be replaced */}
+  return {id:entry.id,handle:entry.handle,title:getField(entry,"title"),platform:getField(entry,"platform"),permalink:getField(entry,"permalink"),playlist:getField(entry,"playlist"),products,published:entry.capabilities.publishable?.status==="ACTIVE"};
+}
+export const instagramConfigured=()=>Boolean(process.env.META_IG_ID&&process.env.META_ACCESS_TOKEN&&/^v\d+\.\d+$/.test(process.env.META_GRAPH_VERSION||""));
+export async function saveSource(admin:Admin,raw:string){
+  const username=instagramUsername(raw);
+  const handle=handleFor("instagram",username);
+  if(!(await find(admin,SOURCE,handle)))await create(admin,SOURCE,handle,{username},false);
+  return username;
+}
+export async function removeSource(admin:Admin,raw:string){
+  const entry=await find(admin,SOURCE,handleFor("instagram",instagramUsername(raw)));
+  if(!entry)return;
+  const data=await gql<{metaobjectDelete:{userErrors:{message:string}[]}}>(admin,"mutation ReelTapDeleteSource($id:ID!){metaobjectDelete(id:$id){userErrors{message}}}",{id:entry.id});
+  if(data.metaobjectDelete.userErrors.length)throw new Error("Could not remove source.");
+}
+export async function syncInstagram(admin:Admin,raw:string){
+  const username=instagramUsername(raw);
+  if(!instagramConfigured())throw new Error("Instagram discovery is not configured by ReelTap.");
+  const igId=process.env.META_IG_ID!;
+  if(!/^\d+$/.test(igId))throw new Error("Instagram discovery configuration is invalid.");
+  const url=new URL("https://graph.facebook.com/"+process.env.META_GRAPH_VERSION+"/"+igId);
+  url.searchParams.set("fields","business_discovery.username("+username+"){media.limit(25){id,caption,media_type,permalink,timestamp}}");
+  const res=await fetch(url,{headers:{Authorization:"Bearer "+process.env.META_ACCESS_TOKEN},signal:AbortSignal.timeout(15000),redirect:"error"});
+  const json=await res.json() as {business_discovery?:{media?:{data?:{media_type:string;permalink:string;caption?:string}[]}}};
+  if(!res.ok||!json.business_discovery?.media?.data)throw new Error("Instagram discovery failed. Verify the professional account and Meta API permissions.");
+  let added=0,skipped=0;
+  for(const media of json.business_discovery.media.data){
+    if(media.media_type!=="VIDEO")continue;
+    try{parseSocial(media.permalink);}catch{continue;}
+    if(await importSocial(admin,media.permalink,media.caption||""))added++;else skipped++;
+  }
+  return {added,skipped};
+}

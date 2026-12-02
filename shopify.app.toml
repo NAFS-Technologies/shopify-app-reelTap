@@ -3,7 +3,7 @@ client_id = ""
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "write_products"
+scopes = "read_products,read_files"
 
 [webhooks]
 api_version = "2026-10"
@@ -18,44 +18,55 @@ api_version = "2026-10"
   topics = [ "app/scopes_update" ]
   uri = "/webhooks/app/scopes_update"
 
-  # Mandatory compliance topic for public apps only
-  # See: https://shopify.dev/docs/apps/build/privacy-law-compliance
-  # [[webhooks.subscriptions]]
-  # uri = "/webhooks/customers/data_request"
-  # compliance_topics = ["customers/data_request"]
 
-  # [[webhooks.subscriptions]]
-  # uri = "/webhooks/customers/redact"
-  # compliance_topics = ["customers/redact"]
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/privacy"
+  compliance_topics = ["customers/data_request","customers/redact","shop/redact"]
 
-  # [[webhooks.subscriptions]]
-  # uri = "/webhooks/shop/redact"
-  # compliance_topics = ["shop/redact"]
+[metaobjects.app.reeltap_video]
+name = "ReelTap video"
+access.admin = "merchant_read"
+access.storefront = "public_read"
+capabilities.publishable = true
+display_name_field = "title"
 
-# Only receive Events when a variant's price changes and the product status is active.
-# See: https://shopify.dev/docs/apps/build/events-webhooks
-[events]
-api_version = "2026-10"
+[metaobjects.app.reeltap_video.fields.title]
+name = "Title"
+type = "single_line_text_field"
+required = true
 
-  [[events.subscription]]
-  handle = "product-price-change"
-  topic = "Product"
-  actions = ["update"]
-  triggers = ["product.variants.price", "product.variants.compareAtPrice"]
-  uri = "/webhooks/products/update"
-  query = """
-  query product_variant_price_change($productId: ID!, $variantsId: ID!) {
-    product(id: $productId) {
-      id
-      title
-      status
-    }
-    productVariant(id: $variantsId) {
-      id
-      title
-      price
-      compareAtPrice
-    }
-  }
-  """
-  query_filter = "product.status:'ACTIVE'"
+[metaobjects.app.reeltap_video.fields.platform]
+name = "Platform"
+type = "single_line_text_field"
+required = true
+
+[metaobjects.app.reeltap_video.fields.external_id]
+name = "Source ID"
+type = "single_line_text_field"
+
+[metaobjects.app.reeltap_video.fields.permalink]
+name = "Original link"
+type = "url"
+
+[metaobjects.app.reeltap_video.fields.video_file]
+name = "Shopify video"
+type = "file_reference"
+
+[metaobjects.app.reeltap_video.fields.playlist]
+name = "Playlist"
+type = "single_line_text_field"
+
+[metaobjects.app.reeltap_video.fields.products]
+name = "Tagged products"
+type = "list.product_reference"
+
+[metaobjects.app.reeltap_source]
+name = "ReelTap source"
+access.admin = "merchant_read"
+access.storefront = "none"
+display_name_field = "username"
+
+[metaobjects.app.reeltap_source.fields.username]
+name = "Instagram username"
+type = "single_line_text_field"
+required = true

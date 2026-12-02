@@ -1,37 +1,15 @@
-export default function AdditionalPage() {
-  return (
-    <s-page heading="Additional page">
-      <s-section heading="Multiple pages">
-        <s-paragraph>
-          The app template comes with an additional page which demonstrates how
-          to create multiple pages within app navigation using{" "}
-          <s-link
-            href="https://shopify.dev/docs/apps/tools/app-bridge"
-            target="_blank"
-          >
-            App Bridge
-          </s-link>
-          .
-        </s-paragraph>
-        <s-paragraph>
-          To create your own page and have it show up in the app navigation, add
-          a page inside <code>app/routes</code>, and a link to it in the{" "}
-          <code>&lt;ui-nav-menu&gt;</code> component found in{" "}
-          <code>app/routes/app.jsx</code>.
-        </s-paragraph>
-      </s-section>
-      <s-section slot="aside" heading="Resources">
-        <s-unordered-list>
-          <s-list-item>
-            <s-link
-              href="https://shopify.dev/docs/apps/design-guidelines/navigation#app-nav"
-              target="_blank"
-            >
-              App nav best practices
-            </s-link>
-          </s-list-item>
-        </s-unordered-list>
-      </s-section>
-    </s-page>
-  );
+export default function Widgets(){
+  return <s-page heading="Storefront widgets">
+    <s-section heading="Publish ReelTap to your theme">
+      <s-ordered-list>
+        <s-list-item>Publish at least one tagged video in Video library.</s-list-item>
+        <s-list-item>Open Online Store → Themes → Customize.</s-list-item>
+        <s-list-item>Add the ReelTap Watch &amp; Shop app block to a supported section.</s-list-item>
+        <s-list-item>Choose carousel, gallery or stories; optionally enter the matching playlist name.</s-list-item>
+        <s-list-item>Preview mobile and desktop, then save your theme.</s-list-item>
+      </s-ordered-list>
+      <s-link href="/app/videos">Manage videos and playlists</s-link>
+    </s-section>
+    <s-section heading="Playback"><s-paragraph>Shopify-hosted content uses the native player. Social embeds load only after the shopper chooses to load the provider. Product links and cart actions remain available inside the player.</s-paragraph></s-section>
+  </s-page>;
 }
