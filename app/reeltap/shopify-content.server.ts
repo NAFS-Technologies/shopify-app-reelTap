@@ -55,7 +55,7 @@ export async function importSocial(admin: Admin, input: string, caption = "", me
   if(caption)extra.source_caption=caption.slice(0,8000);
   if(metadata.creator)extra.creator=metadata.creator.replace(/\s+/g," ").slice(0,120);
   if(metadata.posted&&Number.isFinite(Date.parse(metadata.posted)))extra.posted_at=new Date(metadata.posted).toISOString();
-  if(existing){if(Object.keys(extra).length)await patchVideo(admin,existing.id,extra);return false;}
+  if(existing){const changed=Object.fromEntries(Object.entries(extra).filter(([key,value])=>getField(existing,key)!==value));if(Object.keys(changed).length)await patchVideo(admin,existing.id,changed);return false;}
   try {
     await create(admin,VIDEO,handle,{title:caption.trim().replace(/\s+/g," ").slice(0,120)|| (platform==="instagram"?"Instagram Reel":"TikTok video"),platform,permalink,external_id:externalId,imported_at:new Date().toISOString(),...extra},true);
   } catch (error) {
@@ -129,23 +129,26 @@ export async function removeSource(admin:Admin,raw:string){
   const data=await gql<{metaobjectDelete:{userErrors:{message:string}[]}}>(admin,"mutation ReelTapDeleteSource($id:ID!){metaobjectDelete(id:$id){userErrors{message}}}",{id:entry.id});
   if(data.metaobjectDelete.userErrors.length)throw new Error("Could not remove source.");
 }
-export async function syncInstagram(admin:Admin,raw:string){
+export async function syncInstagram(admin:Admin,raw:string,after=""){
   const username=instagramUsername(raw);
   if(!instagramConfigured())throw new Error("Instagram discovery is not configured by ReelTap.");
+  if(after&&(!/^[A-Za-z0-9_+=/-]{1,2048}$/.test(after)))throw new Error("Invalid Instagram page cursor.");
   const igId=process.env.META_IG_ID!;
   if(!/^\d+$/.test(igId))throw new Error("Instagram discovery configuration is invalid.");
   const url=new URL("https://graph.facebook.com/"+process.env.META_GRAPH_VERSION+"/"+igId);
-  url.searchParams.set("fields","business_discovery.username("+username+"){media.limit(25){id,caption,media_type,permalink,timestamp}}");
+  url.searchParams.set("fields","business_discovery.username("+username+"){media.limit(25)"+(after?".after("+after+")":"")+"{id,caption,media_type,permalink,timestamp,thumbnail_url}}");
   const res=await fetch(url,{headers:{Authorization:"Bearer "+process.env.META_ACCESS_TOKEN},signal:AbortSignal.timeout(15000),redirect:"error"});
-  const json=await res.json() as {business_discovery?:{media?:{data?:{media_type:string;permalink:string;caption?:string}[]}}};
-  if(!res.ok||!json.business_discovery?.media?.data)throw new Error("Instagram discovery failed. Verify the professional account and Meta API permissions.");
+  const json=await res.json() as {business_discovery?:{media?:{data?:{media_type:string;permalink:string;caption?:string;thumbnail_url?:string;timestamp?:string}[];paging?:{cursors?:{after?:string}}}}};
+  const mediaPage=json.business_discovery?.media;
+  if(!res.ok||!mediaPage?.data)throw new Error("Instagram discovery failed. Verify the professional account, cursor and permissions.");
   let added=0,skipped=0;
-  for(const media of json.business_discovery.media.data){
+  for(const media of mediaPage.data){
     if(media.media_type!=="VIDEO")continue;
     try{parseSocial(media.permalink);}catch{continue;}
-    if(await importSocial(admin,media.permalink,media.caption||""))added++;else skipped++;
+    if(await importSocial(admin,media.permalink,media.caption||"",{creator:username,cover:media.thumbnail_url,expires:new Date(Date.now()+4*3600000).toISOString(),posted:media.timestamp}))added++;else skipped++;
   }
-  return {added,skipped};
+  const cursor=mediaPage.paging?.cursors?.after||"";
+  return {added,skipped,next:mediaPage.data.length&&cursor!==after&&/^[A-Za-z0-9_+=/-]{1,2048}$/.test(cursor)?cursor:""};
 }
 
 const PLAYLIST = "$app:reeltap_playlist";
@@ -206,16 +209,16 @@ export async function smartVideos(admin:Admin,shop:string,kind:string,value:stri
   const rule=normalizeRule(kind,value);
   if(rule.kind==="manual")return [];
   const videos=await smartLibrary(admin);
-  return smartSelect(videos,rule,rule.kind==="trending"?await trendingScores(shop):{});
+  return smartSelect(videos,rule,rule.kind==="trending"?await trendingScores(shop):rule.kind==="best_selling"?await sellingScores(shop):{});
 }
 async function smartLibrary(admin:Admin){
   const videos:ReturnType<typeof videoView>[]=[];
   let cursor:string|null=null;
   for(let i=0;i<20;i++){
-    const page=await listVideos(admin,cursor);
+    const page=await listVideos(admin,cursor,100);
     videos.push(...page.nodes.map(videoView));
     if(!page.pageInfo.hasNextPage)break;
-    if(i===19)throw new Error("Smart playlist library exceeds the current 1,000-record scan limit.");
+    if(i===19)throw new Error("Smart playlist library exceeds the current 2,000-record scan limit.");
     cursor=page.pageInfo.endCursor;
   }
   return videos;
@@ -228,7 +231,7 @@ async function trendingScores(shop:string){
 }
 export async function refreshSmartPlaylists(admin:Admin,shop:string){
   let cursor:string|null=null,refreshed=0;
-  let library:ReturnType<typeof videoView>[]|null=null, scores:Record<string,number>|null=null;
+  let library:ReturnType<typeof videoView>[]|null=null, scores:Record<string,number>|null=null,sales:Record<string,number>|null=null;
   for(let i=0;i<4;i++){
     const page=await listPlaylists(admin,cursor);
     for(const entry of page.nodes){
@@ -236,7 +239,8 @@ export async function refreshSmartPlaylists(admin:Admin,shop:string){
       if(p.rule==="manual")continue;
       library??=await smartLibrary(admin);
       if(p.rule==="trending")scores??=await trendingScores(shop);
-      const ids=smartSelect(library,normalizeRule(p.rule,p.ruleValue),scores||{});
+      if(p.rule==="best_selling")sales??=await sellingScores(shop);
+      const ids=smartSelect(library,normalizeRule(p.rule,p.ruleValue),p.rule==="best_selling"?sales||{}:scores||{});
       if(JSON.stringify(ids)!==JSON.stringify(p.videos))await savePlaylist(admin,p.handle,p.title,ids,false,p.rule,p.ruleValue);
       refreshed++;
     }
@@ -258,4 +262,9 @@ export async function setVideoState(admin:Admin,handle:string,publish:boolean){
     if(r.node?.fileStatus!=="READY")throw new Error("Shopify video is not ready.");
   }
   return patchVideo(admin,entry.id,{},publish);
+}
+
+async function sellingScores(shop:string){
+  const rows=await db.reelSale.groupBy({by:["video"],where:{shop,createdAt:{gte:new Date(Date.now()-30*86400000)}},_sum:{quantity:true}});
+  return Object.fromEntries(rows.map(row=>[row.video,row._sum.quantity||0]));
 }

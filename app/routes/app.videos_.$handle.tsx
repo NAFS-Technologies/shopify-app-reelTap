@@ -29,7 +29,7 @@ export async function action({request,params}:ActionFunctionArgs){
 }
 type Video=ReturnType<typeof videoView>;
 function VideoEditor({video,images,names,preview}:{video:Video;images:Awaited<ReturnType<typeof listImages>>;names:Record<string,string>;preview:Awaited<ReturnType<typeof videoPreview>>}){
-  const fetcher=useFetcher<typeof action>(), shopify=useAppBridge();
+  const fetcher=useFetcher<typeof action>(),shopify=useAppBridge(),suggest=useFetcher<{suggestions:{id:string;title:string;vendor:string;score:number;reason:string;cover:string}[];error:string}>();
   const [title,setTitle]=useState(video.title),[playlist,setPlaylist]=useState(video.playlist);
   const [products,setProducts]=useState(video.products),[published,setPublished]=useState(video.published);
   const [pickerError,setPickerError]=useState("");
@@ -58,6 +58,11 @@ function VideoEditor({video,images,names,preview}:{video:Video;images:Awaited<Re
       </s-select>
       {image?.image?.url&&<s-box maxInlineSize="120px"><s-image src={image.image.url} alt="Selected cover image"/></s-box>}
       <s-text-area label="Video transcript (optional)" value={transcript} onInput={e=>setTranscript(e.currentTarget.value)} />
+      <s-section heading="Suggested products"><s-button disabled={suggest.state!=="idle"} onClick={()=>suggest.submit({text:[title,video.sourceCaption,transcript].join(" ")},{method:"POST",action:"/app/suggestions"})}>Find matching products</s-button>
+        {suggest.data?.error&&<s-banner tone="warning">{suggest.data.error}</s-banner>}
+        {suggest.data&& !suggest.data.error&&!suggest.data.suggestions.length&&<s-paragraph>No confident text matches. Choose products manually.</s-paragraph>}
+        {suggest.data?.suggestions.map(p=><s-box key={p.id} padding="small" borderWidth="base"><s-stack direction="inline" gap="base">{p.cover&&<img src={p.cover} alt="" width={44} height={44} style={{objectFit:"cover"}}/>}<s-text>{p.title} · {p.reason}</s-text><s-button disabled={products.includes(p.id)||products.length>=10} onClick={()=>{setProducts([...products,p.id]);setProductLabels({...productLabels,[p.id]:p.title});}}> {products.includes(p.id)?"Tagged":"Add product"}</s-button></s-stack></s-box>)}
+      </s-section>
       <s-stack direction="inline" gap="base"><s-button onClick={pick} disabled={busy}>Choose products</s-button><s-text>{products.length} tagged</s-text>{products.length>0&&<s-button onClick={()=>{setProducts([]);setTiming([]);}} disabled={busy}>Clear</s-button>}</s-stack>
       {video.platform==="shopify"&&<s-section heading="Timed products and captions">
         <Timeline src={preview.url} cover={preview.cover} cues={timing} products={products} labels={productLabels} onChange={setTiming}/>
@@ -70,6 +75,7 @@ function VideoEditor({video,images,names,preview}:{video:Video;images:Awaited<Re
         <s-button disabled={!products.length||timing.length>=30} onClick={()=>setTiming(old=>[...old,{product:products[0],start:0,end:5,x:50,y:40}])}>Add timed product</s-button>
         <s-text-area label="WebVTT captions (optional)" value={captions} onInput={e=>setCaptions(e.currentTarget.value)} placeholder={"WEBVTT\n\n00:00:00.000 --> 00:00:04.000\nCaption text"}/>
       </s-section>}
+      {products.length>0&&<s-stack gap="small">{products.map(id=><s-stack key={id} direction="inline" gap="base"><s-text>{productLabels[id]||id}</s-text><s-button onClick={()=>{setProducts(products.filter(p=>p!==id));setTiming(timing.filter(t=>t.product!==id));}}>Remove</s-button></s-stack>)}</s-stack>}
       {pickerError&&<s-banner tone="critical">{pickerError}</s-banner>}
       <s-checkbox label="Published on storefront" checked={published} onChange={e=>setPublished(e.currentTarget.checked)}/>
       <s-stack direction="inline" gap="base">

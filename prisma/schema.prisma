@@ -122,3 +122,18 @@ model ReelPrivacyRequest {
   @@index([shop,createdAt])
   @@index([resolvedAt])
 }
+
+model ReelCampaign {
+  shop String
+  handle String
+  startAt DateTime?
+  endAt DateTime?
+  startDone Boolean @default(false)
+  endDone Boolean @default(false)
+  lockedUntil DateTime?
+  nextAttempt DateTime @default(now())
+  status String @default("scheduled")
+  updatedAt DateTime @updatedAt
+  @@id([shop,handle])
+  @@index([shop,nextAttempt])
+}

@@ -68,7 +68,7 @@
           {% elsif media.preview_image != blank %}
             {{ media.preview_image | image_url: width: 480 | image_tag: loading: 'lazy', widths: '160,240,360,480', alt: '' }}
           {% elsif entry.social_cover.value != blank and cover_deadline > now_seconds %}
-            <img src="{{ entry.social_cover.value | escape }}" alt="" loading="lazy" referrerpolicy="no-referrer" width="240" height="426">
+            <span class="rt-provider">{{ entry.platform.value | capitalize | escape }}</span><span data-rt-social-cover="{{ entry.social_cover.value | escape }}"></span>
           {% else %}
             <span class="rt-provider">{{ entry.platform.value | capitalize | escape }}</span>
           {% endif %}

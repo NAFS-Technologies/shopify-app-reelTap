@@ -90,7 +90,7 @@ export async function cancelOrder(shop:string,payload:OrderPayload){
   });
 }
 export async function removeShopData(shop:string){
-  await db.$transaction([db.reelSale.deleteMany({where:{shop}}),db.reelOrder.deleteMany({where:{shop}}),db.reelEvent.deleteMany({where:{shop}}),db.reelPixel.deleteMany({where:{shop}}),db.reelUpload.deleteMany({where:{shop}}),db.reelSyncState.deleteMany({where:{shop}}),db.reelTikTok.deleteMany({where:{shop}}),db.reelOAuthState.deleteMany({where:{shop}}),db.reelPrivacyRequest.deleteMany({where:{shop}}),db.session.deleteMany({where:{shop}})]);
+  await db.$transaction([db.reelSale.deleteMany({where:{shop}}),db.reelOrder.deleteMany({where:{shop}}),db.reelEvent.deleteMany({where:{shop}}),db.reelPixel.deleteMany({where:{shop}}),db.reelUpload.deleteMany({where:{shop}}),db.reelSyncState.deleteMany({where:{shop}}),db.reelTikTok.deleteMany({where:{shop}}),db.reelOAuthState.deleteMany({where:{shop}}),db.reelPrivacyRequest.deleteMany({where:{shop}}),db.reelCampaign.deleteMany({where:{shop}}),db.session.deleteMany({where:{shop}})]);
 }
 export async function redactOrders(shop:string,ids:(string|number)[]){
   const hashes=ids.map(String).filter(id=>/^\d{1,30}$/.test(id)).map(id=>orderHash(shop,id));

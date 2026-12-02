@@ -5,6 +5,7 @@ import db from "../db.server";
 import { unauthenticated } from "../shopify.server";
 import { listSources,getField,syncInstagram,instagramConfigured,refreshSmartPlaylists } from "../reeltap/shopify-content.server";
 import {syncTikTok,tiktokConfigured} from "../reeltap/tiktok.server";
+import {runCampaigns} from "../reeltap/campaign.server";
 import {prune} from "../reeltap/analytics.server";
 const HOUR=3600000;
 export async function action({request}:ActionFunctionArgs){
@@ -20,6 +21,7 @@ export async function action({request}:ActionFunctionArgs){
   const installed=await db.session.findMany({where:{isOnline:false,shop:shop||{gt:after}},select:{shop:true},distinct:["shop"],orderBy:{shop:"asc"},take:3});
   const results=[];
   for(const {shop:domain} of installed){
+    try{const {admin}=await unauthenticated.admin(domain);await runCampaigns(admin,domain);}catch{/* Campaign retry remains scheduled. */}
     await db.reelSyncState.upsert({where:{shop:domain},create:{shop:domain},update:{}});
     const lock=await db.reelSyncState.updateMany({where:{shop:domain,nextRun:{lte:now},OR:[{lockedUntil:null},{lockedUntil:{lt:now}}]},data:{lockedUntil:new Date(Date.now()+15*60000),status:"running"}});
     if(!lock.count)continue;
@@ -38,7 +40,7 @@ export async function action({request}:ActionFunctionArgs){
         try{tiktokAdded=(await syncTikTok(admin,domain)).added;}catch{failed++;}
       }
       const refreshed=next?0:await refreshSmartPlaylists(admin,domain);
-      await db.reelSyncState.update({where:{shop:domain},data:{cursor:next,lastRun:now,lockedUntil:null,status:failed?"partial":"success",nextRun:new Date(Date.now()+(next?0:failed?HOUR:6*HOUR))}});
+      await db.reelSyncState.update({where:{shop:domain},data:{cursor:next,lastRun:now,lockedUntil:null,status:failed?"partial":"success",nextRun:new Date(Date.now()+(next?0:failed?HOUR:4*HOUR))}});
       results.push({shop:domain,added,tiktokAdded,failed,refreshed,more:Boolean(next)});
     }catch{
       await db.reelSyncState.updateMany({where:{shop:domain},data:{lockedUntil:null,status:"failed",nextRun:new Date(Date.now()+HOUR)}});

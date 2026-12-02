@@ -25,6 +25,7 @@ export default function App() {
         <s-link href="/app/videos">Video library</s-link>
         <s-link href="/app/playlists">Playlists</s-link>
         <s-link href="/app/additional">Widgets</s-link>
+        <s-link href="/app/campaigns">Campaigns</s-link>
         <s-link href="/app/integrations">Integrations</s-link>
         <s-link href="/app/analytics">Analytics</s-link>
         <s-link href="/app/settings">Settings</s-link>
