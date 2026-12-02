@@ -18,7 +18,7 @@ export default function Settings(){
     </s-section>
     <s-section heading="Privacy and data">
       <s-paragraph>Video event IDs and order references are hashed. Event and order attribution records are retained for up to 90 days when maintenance is configured. Original videos remain in Shopify or the social provider.</s-paragraph>
-      <s-link href="/app/analytics">Manage tracking</s-link>
+      <s-stack direction="inline" gap="base"><s-link href="/app/analytics">Manage tracking</s-link><s-link href="/app/privacy">Privacy request inbox</s-link></s-stack>
     </s-section>
     <s-section heading="Storefront"><s-link href="/app/additional">Manage widget placement</s-link></s-section>
   </s-page>;

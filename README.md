@@ -16,7 +16,7 @@ npm run build
 npm run dev
 ```
 
-Link a development app and store with Shopify CLI before installing. See [configuration, deployment and release gates](docs/REELTAP_SETUP.md) and [.env.example](.env.example). See [release QA](docs/RELEASE_QA.md) for the verification matrix.
+Link a development app and store with Shopify CLI before installing. See [configuration, deployment and release gates](docs/REELTAP_SETUP.md) and [.env.example](.env.example). For fixture checks run npm run validate:offline, python scripts/check-migrations.py, and python scripts/storefront-smoke.py (Playwright required). See [release QA](docs/RELEASE_QA.md) for the verification matrix.
 
 ## Feature overview
 

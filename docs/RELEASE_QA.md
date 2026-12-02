@@ -2,8 +2,10 @@
 
 ## Completed offline checks
 
-- Ten dependency-free Node tests (social URL validation, captions, timed cues, smart playlists, analytics validation and decimal attribution): passed against Git-verified source and test files.
-- Four SQLite migrations: applied in sequence to an in-memory SQLite database using Git-verified SQL; integrity_check returned ok and all nine application tables were created.
+- Sixteen dependency-free Node tests: passed against Git-verified source and test files, including retained merchandise and stale order snapshots.
+- Three Chromium fixture runs (1280px, 390px tracking on, 390px tracking off): passed against the Git-verified storefront JS. No actual Shopify/third-party requests, video streaming or Liquid rendering were performed. The fixture exercises modal behavior, variant selection, timed hotspot/caption controls, single/multi-add, failures, consent, lazy iframe creation and focus return.
+- Reproduce with npm run validate:offline and scripts/storefront-smoke.py.
+- Original four SQLite migrations were previously checked; the current six-migration sequence must pass scripts/check-migrations.py.
 
 ## Required CI and development-store checks
 
@@ -22,4 +24,4 @@
 - [ ] Verify privacy/data-request handling, protected customer data access, rights to content and music, app listing and Shopify review requirements.
 - [ ] Configure secure persistent hosting, backups, secret rotation, cron, monitoring and recovery.
 
-No CI or production-store pass is claimed until actual results are recorded. Pricing, provider approvals and deployment are external release dependencies.
+The current environment cannot resolve github.com or registry.npmjs.org, and GitHub reports zero CI runs. No CI or production-store pass is claimed until actual results are recorded. Pricing, provider approvals and deployment are external release dependencies.

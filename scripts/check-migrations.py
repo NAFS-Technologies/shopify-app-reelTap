@@ -1,0 +1,17 @@
+"""Apply every committed SQLite migration to a disposable in-memory database."""
+from pathlib import Path
+import sqlite3
+
+root = Path(__file__).resolve().parents[1]
+files = sorted((root / "prisma" / "migrations").glob("*/migration.sql"))
+assert files, "No migrations"
+with sqlite3.connect(":memory:") as db:
+    for path in files:
+        db.executescript(path.read_text())
+        print("PASS", path.parent.name)
+    assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert {"Session", "ReelUpload", "ReelSyncState", "ReelEvent", "ReelPixel", "ReelSale", "ReelOrder", "ReelOAuthState", "ReelTikTok", "ReelPrivacyRequest"} <= tables
+    cols = {row[1] for row in db.execute("PRAGMA table_info(ReelOrder)")}
+    assert {"redacted", "sourceUpdatedAt"} <= cols
+    print("PASS integrity_check and required tables/columns")

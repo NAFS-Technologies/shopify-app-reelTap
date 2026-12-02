@@ -24,3 +24,12 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: node --check extensions/reeltap-theme/assets/reeltap.js
+      - name: Validate SQLite migrations
+        run: python3 scripts/check-migrations.py
+      - name: Install Chromium smoke-test dependencies
+        run: |
+          python3 -m venv /tmp/reeltap-browser
+          /tmp/reeltap-browser/bin/pip install playwright==1.57.0
+          /tmp/reeltap-browser/bin/python -m playwright install --with-deps chromium
+      - name: Run storefront fixture tests
+        run: /tmp/reeltap-browser/bin/python scripts/storefront-smoke.py

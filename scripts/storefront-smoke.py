@@ -1,0 +1,119 @@
+"""Dependency-isolated Chromium smoke test using the real storefront JS.
+No Shopify account or social network is contacted; responses and markup are fixtures.
+Run: python -m pip install playwright; python -m playwright install chromium
+     python scripts/storefront-smoke.py
+Set CHROMIUM_PATH to use an installed browser instead.
+"""
+from pathlib import Path
+import os
+from playwright.sync_api import sync_playwright
+
+BASE = Path(__file__).resolve().parents[1]
+SOURCE = BASE / 'extensions/reeltap-theme/assets/reeltap.js'
+VIDEO = 'shopify-' + 'a' * 32
+SOCIAL = 'tiktok-' + 'b' * 32
+
+
+def fixture(tracking=True):
+    return f'''<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ReelTap fixture</title></head><body>
+<div id="cart-icon-bubble">0</div>
+<div data-reeltap data-rt-layout="carousel" data-rt-widget="block_1" data-rt-tracking="{str(tracking).lower()}">
+  <button data-rt-open="0" data-rt-video="{VIDEO}">Watch native video</button>
+  <button data-rt-open="1" data-rt-video="{SOCIAL}">Watch social video</button>
+  <template data-rt-slide data-rt-video="{VIDEO}">
+    <div class="rt-media" data-rt-timing='[{{"product":"gid://shopify/Product/1","start":0,"end":5,"x":50,"y":40}}]' data-rt-captions='[{{"start":0,"end":2,"text":"Test caption"}}]'><video controls muted playsinline preload="none"></video></div>
+    <div class="rt-products"><div data-rt-product="gid://shopify/Product/1"><a href="/products/test" data-rt-product-link>First product</a>
+    <form data-rt-cart><label>Include <input type="checkbox" data-rt-include checked></label><label>Option<select name="id"><option value="101">Red</option><option value="102">Blue</option><option value="103" disabled>Unavailable</option></select></label><button type="submit">Add first</button></form></div>
+    <div data-rt-product="gid://shopify/Product/2"><a href="/products/second" data-rt-product-link>Second product</a><form data-rt-cart><label>Include <input type="checkbox" data-rt-include checked></label><select name="id"><option value="201">Default</option></select><button type="submit">Add second</button></form></div>
+    <button data-rt-shop-look>Add selected</button><a href="/cart">View cart</a></div>
+  </template>
+  <template data-rt-slide data-rt-video="{SOCIAL}"><div class="rt-media"><div class="rt-social" data-rt-platform="tiktok" data-rt-id="1234567890123456789"><button data-rt-load>Load video</button><a href="https://www.tiktok.com/@test/video/1234567890123456789">Original</a></div></div><div class="rt-products">Social products</div></template>
+  <dialog aria-label="Watch and shop"><button data-rt-prev>Previous</button><span data-rt-position></span><button data-rt-share>Share</button><button data-rt-next>Next</button><button data-rt-close>Close video</button><div data-rt-content></div><div data-rt-status role="status"></div></dialog>
+</div>
+<script>
+window.events=[];window.consents={{analytics:true,marketing:true}};
+window.Shopify={{routes:{{root:'/en/'}},customerPrivacy:{{analyticsProcessingAllowed:()=>consents.analytics,marketingAllowed:()=>consents.marketing}},analytics:{{publish:(name,data)=>{{events.push({{name,...data}});return Promise.resolve(true);}}}}}};
+</script></body></html>'''
+
+
+def run(browser, viewport, tracking=True):
+    page = browser.new_page(viewport=viewport, reduced_motion='reduce', has_touch=viewport['width']<600)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    # All external requests are blocked; Shopify responses are simulated in page.
+    page.route('**/*', lambda route: route.abort())
+    page.set_content(fixture(tracking))
+    page.evaluate("""() => {
+      window.cartRequests=[];window.failNext=false;
+      window.fetch=async(url,options)=>{
+        if(url==='/en/cart/add.js'){
+          cartRequests.push(JSON.parse(options.body));
+          if(failNext){failNext=false;return new Response('{}',{status:422});}
+          return new Response(JSON.stringify({sections:{'cart-icon-bubble':'<div id="cart-icon-bubble">3</div>'}}));
+        }
+        if(url==='/en/cart.js')return new Response('{"item_count":3}');
+        throw new Error('Unexpected fixture fetch '+url);
+      };
+    }""")
+    page.add_script_tag(path=str(SOURCE))
+    page.locator('[data-rt-ready]').wait_for()
+    card = page.get_by_role('button', name='Watch native video')
+    card.click()
+    dialog = page.locator('dialog')
+    assert dialog.evaluate('(d)=>d.open')
+    assert page.locator('[data-rt-position]').inner_text() == '1 / 2'
+    assert page.locator('dialog video').evaluate('(v)=>v.paused'), 'reduced motion should prevent autoplay'
+    assert page.locator('dialog .rt-hotspot').count() == 1
+    page.locator('dialog .rt-cc').click()
+    assert page.locator('dialog .rt-cc').get_attribute('aria-pressed') == 'true'
+    page.locator('dialog select').first.select_option('102')
+    page.get_by_role('button', name='Add first').click()
+    page.wait_for_function('document.querySelector("[data-rt-status]").textContent.includes("Added to cart")')
+    assert page.evaluate('cartRequests.at(-1)')['items'][0]['id'] == '102'
+    if tracking:
+        assert page.evaluate('cartRequests.at(-1)')['items'][0]['properties']['_reeltap_video'] == VIDEO
+    else:
+        assert 'properties' not in page.evaluate('cartRequests.at(-1)')['items'][0]
+    assert dialog.evaluate('(d)=>d.open'), 'cart addition must not dismiss the player'
+    assert page.locator('#cart-icon-bubble').inner_text() == '3'
+    page.evaluate('consents.marketing=false; events.length=0')
+    page.get_by_role('button', name='Add selected').click()
+    page.wait_for_function('document.querySelector("[data-rt-status]").textContent.includes("Added to cart")')
+    assert len(page.evaluate('cartRequests.at(-1)')['items']) == 2
+    assert all('properties' not in item for item in page.evaluate('cartRequests.at(-1)')['items'])
+    page.evaluate('consents.analytics=false; events.length=0')
+    page.evaluate('failNext=true')
+    page.get_by_role('button', name='Add first').click()
+    page.wait_for_function('document.querySelector("[data-rt-status]").textContent.includes("Could not add")')
+    assert dialog.evaluate('(d)=>d.open')
+    assert page.get_by_role('button', name='Add first').is_enabled()
+    assert page.evaluate('events.length') == 0
+    page.get_by_role('button', name='Next', exact=True).click()
+    assert page.locator('[data-rt-position]').inner_text() == '2 / 2'
+    assert page.locator('iframe').count() == 0
+    page.get_by_role('button', name='Load video').click()
+    page.wait_for_function('!!document.querySelector("iframe")')
+    assert page.locator('iframe').get_attribute('src').startswith('https://www.tiktok.com/player/v1/')
+    page.get_by_role('button', name='Previous', exact=True).click()
+    assert page.locator('iframe').count() == 0
+    page.keyboard.press('Escape')
+    page.wait_for_function('!document.querySelector("dialog").open && document.documentElement.style.overflow === ""')
+    assert card.evaluate('(e)=>e===document.activeElement')
+    assert page.locator('[data-rt-content]').inner_html() == ''
+    assert not errors, errors
+    page.close()
+    print(f'PASS {viewport["width"]}px tracking={tracking}: modal, variants, captions, hotspot, single/multi-add, consent, failure, lazy embeds, cleanup and focus')
+
+
+if __name__ == '__main__':
+    with sync_playwright() as p:
+        options = {'headless': True, 'args': ['--no-sandbox']}
+        if os.environ.get('CHROMIUM_PATH'):
+            options['executable_path'] = os.environ['CHROMIUM_PATH']
+        browser = p.chromium.launch(**options)
+        try:
+            run(browser, {'width': 1280, 'height': 800})
+            run(browser, {'width': 390, 'height': 844})
+            run(browser, {'width': 390, 'height': 844}, tracking=False)
+        finally:
+            browser.close()

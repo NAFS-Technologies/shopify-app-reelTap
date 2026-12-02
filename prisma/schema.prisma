@@ -111,3 +111,14 @@ model ReelTikTok {
   confirmed Boolean @default(false)
   lastSync DateTime?
 }
+
+model ReelPrivacyRequest {
+  id String @id
+  shop String
+  requestRef String
+  orderHashes String
+  createdAt DateTime @default(now())
+  resolvedAt DateTime?
+  @@index([shop,createdAt])
+  @@index([resolvedAt])
+}
