@@ -13,11 +13,11 @@ export default function Overview(){
   const published=videos.filter(v=>v.published).length;
   return <s-page heading="ReelTap">
     <s-button slot="primary-action" variant="primary" href="/app/import">Add videos</s-button>
-    <s-section heading="Watch. Tap. Shop.">
-      <s-paragraph>Turn your videos into a shopping experience without a separate video hosting service.</s-paragraph>
+    <s-section heading="Your video commerce workspace">
+      <s-paragraph>Manage content, merchandising and performance in one place.</s-paragraph>
       <s-stack direction="inline" gap="base">
         <s-button href="/app/videos" variant="primary">Manage videos</s-button>
-        <s-button href="/app/additional">Set up storefront</s-button>
+        <s-button href="/app/onboarding">Guided setup</s-button>
       </s-stack>
     </s-section>
     <s-section heading={more?"Latest library entries (first 50)":"Video library"}>
@@ -27,8 +27,8 @@ export default function Overview(){
         <s-box padding="base" borderWidth="base" borderRadius="base"><s-heading>{videos.length-published} drafts</s-heading></s-box>
       </s-stack>
     </s-section>
-    <s-section heading="Performance · last 30 days"><s-stack direction="inline" gap="base"><s-box padding="base" borderWidth="base" borderRadius="base"><s-text>Player opens</s-text><s-heading>{stats.counts.open||0}</s-heading></s-box><s-box padding="base" borderWidth="base" borderRadius="base"><s-text>Items added</s-text><s-heading>{stats.counts.add_to_cart||0}</s-heading></s-box><s-box padding="base" borderWidth="base" borderRadius="base"><s-text>Tagged paid orders</s-text><s-heading>{stats.orders}</s-heading></s-box></s-stack><s-link href="/app/analytics">View analytics</s-link></s-section>
-    <s-section heading="Setup checklist">
+    <s-section heading="Performance · last 30 days"><div className="rt-kpis">{[["Player opens",stats.counts.open||0],["Items added",stats.counts.add_to_cart||0],["Tagged paid orders",stats.orders]].map(([name,value])=><div className="rt-kpi" key={name}><span>{name}</span><strong>{Number(value).toLocaleString()}</strong></div>)}{stats.sales.map(s=><div key={s.currency} className="rt-kpi"><span>Attributed merchandise · {s.currency}</span><strong>{s.amount.toLocaleString(undefined,{style:"currency",currency:s.currency})}</strong></div>)}</div><s-link href="/app/analytics">View analytics</s-link></s-section>
+    <s-section heading="Setup checklist"><s-link href="/app/onboarding">Continue guided setup</s-link>
       <s-ordered-list>
         <s-list-item>{videos.length?"Video library created":"Import your first video"} · <s-link href="/app/import">Add videos</s-link></s-list-item>
         <s-list-item>{published?"Published videos available":"Tag products and publish"} · <s-link href="/app/videos">Manage library</s-link></s-list-item>

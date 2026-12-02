@@ -1,0 +1,1 @@
+ALTER TABLE "ReelUpload" ADD COLUMN "kind" TEXT NOT NULL DEFAULT 'video';

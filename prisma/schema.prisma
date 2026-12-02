@@ -37,6 +37,7 @@ model ReelUpload {
   id String @id
   shop String
   resourceUrl String
+  kind String @default("video")
   state String @default("pending")
   fileId String?
   expiresAt DateTime
@@ -49,6 +50,9 @@ model ReelSyncState {
   cursor String?
   healthCursor String?
   indexCursor String?
+  indexUntil DateTime?
+  indexWatermark DateTime?
+  indexLease DateTime?
   lastRun DateTime?
   nextRun DateTime @default(now())
   lockedUntil DateTime?
@@ -161,6 +165,7 @@ model ReelSubmission {
   intakeId String?
   uploadTicket String?
   fileId String?
+  cleanupAt DateTime?
   rights Boolean
   status String @default("pending")
   createdAt DateTime @default(now())
@@ -196,4 +201,40 @@ model ReelExperiment {
   createdAt DateTime @default(now())
   @@index([shop,createdAt])
   @@index([createdAt])
+}
+
+model ReelOperation {
+  shop String
+  kind String
+  status String
+  count Int @default(0)
+  checkedAt DateTime @default(now())
+  @@id([shop,kind])
+}
+
+model ReelWeeklyReport {
+ shop String
+ week String
+ startAt DateTime
+ summary String
+ createdAt DateTime @default(now())
+ @@id([shop,week])
+ @@index([startAt])
+}
+model ReelCommissionSnapshot {
+ shop String
+ week String
+ startAt DateTime
+ summary String
+ createdAt DateTime @default(now())
+ @@id([shop,week])
+ @@index([startAt])
+}
+
+model ReelOnboarding {
+ shop String @id
+ locale String @default("en")
+ placementConfirmed Boolean @default(false)
+ shoppingConfirmed Boolean @default(false)
+ updatedAt DateTime @updatedAt
 }

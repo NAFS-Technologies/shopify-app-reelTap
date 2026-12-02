@@ -1,0 +1,11 @@
+# Privacy policy — draft, not approved for publication
+
+Operator must confirm legal entity, controller/processor roles, jurisdiction, verified contact, effective date, hosting region, subprocessors and applicable privacy obligations before adoption.
+
+ReelTap processes store identifiers and authentication/session information to operate the app. Video metadata and native media are stored in Shopify; permitted social playback uses the relevant provider. Optional authorized discovery uses provider credentials. Optional AI sends only selected input to the configured provider and requires review of that provider's processing terms. Creator intake stores submitted content references and review information; merchants must obtain relevant content rights and inform submitters.
+
+If enabled and subject to applicable consent, analytics processes limited engagement, pseudonymous event identifiers and tagged order attribution. The app processes the configured order webhook fields to calculate attributed merchandise and refunds. Same-tab preference features use session storage when Shopify preferences permission is available. No claim of anonymous data should be made. Access is limited by shop; security, backup and incident procedures must be validated before release.
+
+Operational retention is configurable through scheduled maintenance: the current design prunes analytics and attribution after approximately 90 days, usage counters after approximately 180 days, and temporary records under their respective limits. Reviewed weekly aggregates are invalidated on applicable customer redaction. Installation data is removed through uninstall and shop-redaction handling. Backups and third-party media may follow separate schedules; document actual hosting retention and deletion procedures. The merchant must handle third-party content removal where relevant.
+
+Merchants and data subjects need an approved contact channel for access, correction, deletion, objections and other applicable rights. Describe actual consent choices, transfers, lawful bases, processing agreements, provider notices, security measures, and complaint rights after legal review. No legal entity or contact is invented in this draft.

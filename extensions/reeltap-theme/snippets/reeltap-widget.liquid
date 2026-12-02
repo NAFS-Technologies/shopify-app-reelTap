@@ -1,12 +1,13 @@
 {% assign count = 0 %}
-<div class="rt-widget rt-{{ rt_layout }}" data-reeltap data-rt-section="{{ section.id | escape }}" data-rt-prefetch="{% if preset.prefetch %}true{% else %}false{% endif %}" data-rt-assisted="{% if preset.assisted %}true{% else %}false{% endif %}" data-rt-mini="{% if preset.miniplayer %}true{% else %}false{% endif %}" {% if rtl_languages contains language %}dir="rtl"{% endif %} data-rt-strings="{{ rt_strings | escape }}" data-rt-experiment="{% if preset.experiment and rt_cta %}true{% else %}false{% endif %}" data-rt-tracking="{{ rt_tracking }}" data-rt-layout="{{ rt_layout | escape }}" data-rt-autoplay="{{ rt_autoplay }}" data-rt-previews="{{ rt_previews }}" data-rt-next="{{ rt_next }}" data-rt-widget="{{ block.id | escape }}" style="--rt-radius: {{ rt_radius }}px; --rt-mobile: {{ rt_mobile }}; --rt-desktop: {{ rt_desktop }}; --rt-bottom: {{ block.settings.floating_bottom }}px;{% if preset != blank %} --rt-gap: {{ preset.gap }}px; --rt-padding: {{ preset.padding }}px; --rt-width: {{ preset.maxWidth }}px; --rt-ratio: {{ preset.ratio }}; --rt-accent: {{ preset.accent }}; --rt-accent-text: {{ preset.accentText }}; --rt-bg: {{ preset.background }}; --rt-text: {{ preset.text }};{% endif %}" {{ block.shopify_attributes }}>
-  <h2>{{ rt_heading | escape }}</h2>
+<div class="rt-widget rt-{{ rt_layout }}" data-reeltap data-rt-section="{{ section.id | escape }}" data-rt-cart-adapter="{{ preset.cartAdapter | default: 'dawn' | escape }}" data-rt-hero-motion="{% if rt_layout == 'hero' and preset.heroMotion %}true{% else %}false{% endif %}" data-rt-prefetch="{% if preset.prefetch %}true{% else %}false{% endif %}" data-rt-assisted="{% if preset.assisted %}true{% else %}false{% endif %}" data-rt-mini="{% if preset.miniplayer %}true{% else %}false{% endif %}" {% if rtl_languages contains language %}dir="rtl"{% endif %} data-rt-strings="{{ rt_strings | escape }}" data-rt-experiment="{% if preset.experiment and rt_cta %}true{% else %}false{% endif %}" data-rt-tracking="{{ rt_tracking }}" data-rt-layout="{{ rt_layout | escape }}" data-rt-autoplay="{{ rt_autoplay }}" data-rt-previews="{{ rt_previews }}" data-rt-next="{{ rt_next }}" data-rt-widget="{{ block.id | escape }}" style="--rt-radius: {{ rt_radius }}px; --rt-mobile: {{ rt_mobile }}; --rt-desktop: {{ rt_desktop }}; --rt-bottom: {{ block.settings.floating_bottom }}px;{% if preset != blank %} --rt-gap: {{ preset.gap }}px; --rt-padding: {{ preset.padding }}px; --rt-width: {{ preset.maxWidth }}px; --rt-ratio: {{ preset.ratio }}; --rt-accent: {{ preset.accent }}; --rt-accent-text: {{ preset.accentText }}; --rt-bg: {{ preset.background }}; --rt-text: {{ preset.text }};{% endif %}" {{ block.shopify_attributes }}>
+  <div class="rt-heading-row"><h2>{{ rt_heading | escape }}</h2>{% if rt_previews %}<button class="rt-preview-toggle" type="button" data-rt-preview-toggle aria-pressed="false" hidden>{{ 'reeltap.pause_previews' | t | escape }}</button>{% endif %}</div>
+  {% if rt_layout == "recent" %}<p data-rt-recent-empty hidden>{{ 'reeltap.recent_empty' | t | escape }}</p>{% endif %}
   <div class="rt-track">
     {% for entry in entries limit: 50 %}
       {% if entry == blank %}{% continue %}{% endif %}
       {% assign entry_playlist = entry.playlist.value | strip | downcase %}
       {% if curated_handle == blank and playlist != blank and entry_playlist != playlist %}{% continue %}{% endif %}
-      {% if block.settings.current_product_only %}
+      {% if rt_product_only %}
         {% if product == blank %}{% continue %}{% endif %}
         {% assign matching = false %}
         {% for tagged in entry.products.value %}
@@ -30,9 +31,9 @@
       <button type="button" class="rt-card" data-rt-open="{{ count | minus: 1 }}" data-rt-video="{{ entry.system.handle | escape }}" aria-label="{{ 'reeltap.watch' | t | escape }} {{ entry.title.value | escape }}">
         <span class="rt-poster">
           {% if cover.preview_image != blank %}
-            {{ cover.preview_image | image_url: width: 480 | image_tag: loading: 'lazy', widths: '160,240,360,480', alt: '' }}
+            {{ cover.preview_image | image_url: width: 480 | image_tag: loading: 'lazy', widths: '160,240,360,480', sizes: '(max-width: 749px) 45vw, 22vw', alt: '' }}
           {% elsif media.preview_image != blank %}
-            {{ media.preview_image | image_url: width: 480 | image_tag: loading: 'lazy', widths: '160,240,360,480', alt: '' }}
+            {{ media.preview_image | image_url: width: 480 | image_tag: loading: 'lazy', widths: '160,240,360,480', sizes: '(max-width: 749px) 45vw, 22vw', alt: '' }}
           {% elsif entry.social_cover.value != blank and cover_deadline > now_seconds %}
             <span class="rt-provider">{{ entry.platform.value | capitalize | escape }}</span><span data-rt-social-cover="{{ entry.social_cover.value | escape }}"></span>
           {% else %}
@@ -40,7 +41,7 @@
           {% endif %}
           {% if rt_previews and media != blank %}{% for source in media.sources %}{% if source.mime_type == "video/mp4" %}<span data-rt-preview="{{ source.url | escape }}"></span>{% break %}{% endif %}{% endfor %}{% endif %}
           <span class="rt-play" aria-hidden="true">▶</span>
-          {% if rt_cta %}<span class="rt-card-cta" data-rt-card-cta>{{ 'reeltap.shop_now' | t | escape }}</span>{% endif %}
+          {% if rt_cta or rt_layout == "hero" %}<span class="rt-card-cta" data-rt-card-cta>{{ 'reeltap.shop_now' | t | escape }}</span>{% endif %}
         </span>
         {% if rt_titles %}<span class="rt-card-title">{{ entry.title.value | escape }}</span>{% endif %}
       </button>

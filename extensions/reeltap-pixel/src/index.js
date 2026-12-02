@@ -7,10 +7,12 @@ register(({analytics,settings,browser,init,customerPrivacy})=>{
   const send=(event)=>fetch(settings.endpoint,{method:"POST",body:JSON.stringify({shop:settings.shop,key:settings.key,event}),headers:{"Content-Type":"text/plain"},credentials:"omit",keepalive:true}).catch(()=>{});
   analytics.subscribe("reeltap:interaction",event=>{
     const d=event.customData;
-    if(!d)return;
+    if(!d||consent?.analyticsProcessingAllowed!==true)return;
+    if(["experiment_exposure","experiment_cart","assisted_checkout"].includes(d.kind)&&!allowed())return;
     send({id:["experiment_exposure","experiment_cart"].includes(d.kind)?d.experimentId:event.id,kind:d.kind,video:d.video,widget:d.widget,amount:d.amount});
   });
   analytics.subscribe("checkout_started",event=>{
+    if(!allowed())return;
     const lines=event.data.checkout.lineItems||[],seen=new Set();
     for(const line of lines){
       const video=line.properties?.find(p=>p.key==="_reeltap_video")?.value;

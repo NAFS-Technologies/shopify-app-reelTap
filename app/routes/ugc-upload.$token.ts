@@ -1,21 +1,13 @@
+import {permitIntake,sameAppOrigin,boundedText} from "../reeltap/public-request.server";
 import type {ActionFunctionArgs} from "react-router";
 import {beginCustomerUpload,finishCustomerUpload} from "../reeltap/ugc-upload.server";
 export async function action({request,params}:ActionFunctionArgs){
   const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
   try{
-    if(request.method!=="POST"||request.headers.get("origin")!==new URL(process.env.SHOPIFY_APP_URL||request.url).origin||!request.headers.get("content-type")?.startsWith("application/json"))return Response.json({error:"Invalid request."},{status:403,headers});
-    const reader=request.body?.getReader();if(!reader)throw new Error("Missing request.");
-    const decoder=new TextDecoder();let size=0,body="";
-    for(let part=await reader.read();!part.done;part=await reader.read()){
-      size+=part.value.byteLength;
-      if(size>8192){
-        await reader.cancel();
-        throw new Error("Too large");
-      }
-      body+=decoder.decode(part.value,{stream:true});
-    }
-    body+=decoder.decode();
-    const data=JSON.parse(body),token=params.token||"";
+    if(request.method!=="POST"||!sameAppOrigin(request)||!request.headers.get("content-type")?.startsWith("application/json"))return Response.json({error:"Invalid request."},{status:403,headers});
+    const token=params.token||"";
+    if(!permitIntake(token))return Response.json({error:"Submission temporarily unavailable."},{status:429,headers});
+    const data=JSON.parse(await boundedText(request,8192));
     if(data.intent==="begin")return Response.json(await beginCustomerUpload(token,{name:String(data.name||""),mime:String(data.mime||""),size:Number(data.size),creator:String(data.creator||""),rights:data.rights===true}),{headers});
     if(data.intent==="finish")return Response.json(await finishCustomerUpload(token,String(data.submission||"")),{headers});
     return Response.json({error:"Unknown operation."},{status:400,headers});

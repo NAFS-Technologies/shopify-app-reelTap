@@ -1,3 +1,4 @@
+import {permitIntake,sameAppOrigin,boundedText} from "../reeltap/public-request.server";
 import {randomBytes} from "node:crypto";
 import type {ActionFunctionArgs,LoaderFunctionArgs} from "react-router";
 import {lookupIntake,acceptSubmission} from "../reeltap/ugc.server";
@@ -14,22 +15,12 @@ export async function loader({params}:LoaderFunctionArgs){
 }
 export async function action({request,params}:ActionFunctionArgs){
   const raw=params.token||"";
+  if(request.method!=="POST"||!sameAppOrigin(request))return page("<p>Invalid submission.</p>",403);
+  if(!permitIntake(raw))return page("<p>Submission temporarily unavailable.</p>",429);
   if(!await lookupIntake(raw))return page("<p>This submission link is unavailable.</p>",404);
-  if(request.headers.get("origin")!==new URL(process.env.SHOPIFY_APP_URL||request.url).origin)return page("<p>Open the original submission page and try again.</p>",403);
   if(!request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))return page("<p>Invalid submission.</p>",400);
   try{
-    const reader=request.body?.getReader();if(!reader)throw new Error("Missing form");
-    const decoder=new TextDecoder();let size=0,body="";
-    for(let part=await reader.read();!part.done;part=await reader.read()){
-      size+=part.value.byteLength;
-      if(size>8192){
-        await reader.cancel();
-        throw new Error("Too large");
-      }
-      body+=decoder.decode(part.value,{stream:true});
-    }
-    body+=decoder.decode();
-    const data=new URLSearchParams(body);
+    const data=new URLSearchParams(await boundedText(request,8192));
     if(data.get("website"))throw new Error("Invalid form");
     await acceptSubmission(raw,{link:data.get("link")||"",creator:data.get("creator")||"",rights:data.get("rights")==="yes"});
     return page("<p>Thank you. Your video has been submitted for review.</p>");

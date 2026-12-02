@@ -25,6 +25,9 @@
   {% assign rt_cta = preset.showCTA %}
   {% assign rt_next = preset.autoNext %}
 {% endif %}
+{% assign rt_product_only = block.settings.current_product_only %}
+{% if rt_layout == "pdp" %}{% assign rt_product_only = true %}{% endif %}
+{% if rt_layout == "hero" and preset.heroMotion %}{% assign rt_previews = true %}{% endif %}
 {% assign curated_handle = block.settings.playlist_handle | strip | downcase %}
 {% if preset != blank and preset.playlist != blank %}{% assign curated_handle = preset.playlist %}{% endif %}
 {% if curated_handle != blank %}
@@ -33,7 +36,7 @@
 {% endif %}
 {% assign playlist = block.settings.playlist | strip | downcase %}
 {% assign rt_indexed = false %}
-{% if block.settings.current_product_only and product != blank and curated_handle == blank %}
+{% if rt_product_only and product != blank and curated_handle == blank %}
   {% assign index_handle = 'product-' | append: product.id %}
   {% assign product_feed = shop.metaobjects["$app:reeltap_product_feed"][index_handle] %}
   {% if product_feed != blank %}
@@ -46,15 +49,15 @@
 {% assign count = 0 %}
 {% assign language = request.locale.iso_code | split: '-' | first %}
 {% assign rtl_languages = 'ar,fa,he,ur' | split: ',' %}
-{% capture rt_strings %}{"loading_page":{{ "reeltap.loading_page" | t | json }},"page_error":{{ "reeltap.page_error" | t | json }},"minimize":{{ "reeltap.minimize" | t | json }},"restore":{{ "reeltap.restore" | t | json }},"shop_now":{{ "reeltap.shop_now" | t | json }},"watch_shop":{{ "reeltap.watch_shop" | t | json }},"cart_updated":{{ "reeltap.cart_updated" | t | json }},"cart_error":{{ "reeltap.cart_error" | t | json }},"cart_unavailable":{{ "reeltap.cart_unavailable" | t | json }},"empty_bag":{{ "reeltap.empty_bag" | t | json }},"remove":{{ "reeltap.remove" | t | json }},"adding":{{ "reeltap.adding" | t | json }},"added":{{ "reeltap.added" | t | json }},"add_failed":{{ "reeltap.add_failed" | t | json }},"select_product":{{ "reeltap.select_product" | t | json }},"copied":{{ "reeltap.copied" | t | json }},"copy_failed":{{ "reeltap.copy_failed" | t | json }},"captions":{{ "reeltap.captions" | t | json }},"shop_product":{{ "reeltap.shop_product" | t | json }},"playback_error":{{ "reeltap.playback_error" | t | json }},"social_error":{{ "reeltap.social_error" | t | json }}}{% endcapture %}
+{% capture rt_strings %}{"recent_empty":{{ "reeltap.recent_empty" | t | json }},"decrease":{{ "reeltap.decrease" | t | json }},"increase":{{ "reeltap.increase" | t | json }},"pause_previews":{{ "reeltap.pause_previews" | t | json }},"resume_previews":{{ "reeltap.resume_previews" | t | json }},"loading_page":{{ "reeltap.loading_page" | t | json }},"page_error":{{ "reeltap.page_error" | t | json }},"minimize":{{ "reeltap.minimize" | t | json }},"restore":{{ "reeltap.restore" | t | json }},"shop_now":{{ "reeltap.shop_now" | t | json }},"watch_shop":{{ "reeltap.watch_shop" | t | json }},"cart_updated":{{ "reeltap.cart_updated" | t | json }},"cart_error":{{ "reeltap.cart_error" | t | json }},"cart_unavailable":{{ "reeltap.cart_unavailable" | t | json }},"empty_bag":{{ "reeltap.empty_bag" | t | json }},"remove":{{ "reeltap.remove" | t | json }},"adding":{{ "reeltap.adding" | t | json }},"added":{{ "reeltap.added" | t | json }},"add_failed":{{ "reeltap.add_failed" | t | json }},"select_product":{{ "reeltap.select_product" | t | json }},"copied":{{ "reeltap.copied" | t | json }},"copy_failed":{{ "reeltap.copy_failed" | t | json }},"captions":{{ "reeltap.captions" | t | json }},"shop_product":{{ "reeltap.shop_product" | t | json }},"playback_error":{{ "reeltap.playback_error" | t | json }},"social_error":{{ "reeltap.social_error" | t | json }}}{% endcapture %}
 {% if rt_heading == 'Watch & Shop' %}{% assign rt_heading = 'reeltap.watch_shop' | t %}{% endif %}
 {% if rt_layout == 'feed' and curated_handle == blank and rt_indexed == false %}
   {% paginate shop.metaobjects["$app:reeltap_video"].values by rt_limit %}
     {% assign entries = shop.metaobjects["$app:reeltap_video"].values %}
-    {% render 'reeltap-widget', entries: entries, block: block, section: section, preset: preset, rt_layout: rt_layout, rt_heading: rt_heading, rt_mobile: rt_mobile, rt_desktop: rt_desktop, rt_radius: rt_radius, rt_limit: rt_limit, rt_autoplay: rt_autoplay, rt_titles: rt_titles, rt_previews: rt_previews, rt_cta: rt_cta, rt_next: rt_next, curated_handle: curated_handle, playlist: playlist, rtl_languages: rtl_languages, language: language, rt_strings: rt_strings, rt_tracking: rt_tracking, product: product, pagination: paginate %}
+    {% render 'reeltap-widget', entries: entries, block: block, section: section, preset: preset, rt_layout: rt_layout, rt_heading: rt_heading, rt_mobile: rt_mobile, rt_desktop: rt_desktop, rt_radius: rt_radius, rt_limit: rt_limit, rt_autoplay: rt_autoplay, rt_titles: rt_titles, rt_previews: rt_previews, rt_cta: rt_cta, rt_next: rt_next, curated_handle: curated_handle, playlist: playlist, rtl_languages: rtl_languages, language: language, rt_strings: rt_strings, rt_tracking: rt_tracking, rt_product_only: rt_product_only, product: product, pagination: paginate %}
   {% endpaginate %}
 {% else %}
-  {% render 'reeltap-widget', entries: entries, block: block, section: section, preset: preset, rt_layout: rt_layout, rt_heading: rt_heading, rt_mobile: rt_mobile, rt_desktop: rt_desktop, rt_radius: rt_radius, rt_limit: rt_limit, rt_autoplay: rt_autoplay, rt_titles: rt_titles, rt_previews: rt_previews, rt_cta: rt_cta, rt_next: rt_next, curated_handle: curated_handle, playlist: playlist, rtl_languages: rtl_languages, language: language, rt_strings: rt_strings, rt_tracking: rt_tracking, product: product %}
+  {% render 'reeltap-widget', entries: entries, block: block, section: section, preset: preset, rt_layout: rt_layout, rt_heading: rt_heading, rt_mobile: rt_mobile, rt_desktop: rt_desktop, rt_radius: rt_radius, rt_limit: rt_limit, rt_autoplay: rt_autoplay, rt_titles: rt_titles, rt_previews: rt_previews, rt_cta: rt_cta, rt_next: rt_next, curated_handle: curated_handle, playlist: playlist, rtl_languages: rtl_languages, language: language, rt_strings: rt_strings, rt_tracking: rt_tracking, rt_product_only: rt_product_only, product: product %}
 {% endif %}
 {% schema %}
 {
@@ -143,6 +146,14 @@
         {
           "value": "hero",
           "label": "Video hero"
+        },
+        {
+          "value": "recent",
+          "label": "Recently watched"
+        },
+        {
+          "value": "pdp",
+          "label": "Product video gallery"
         }
       ]
     },

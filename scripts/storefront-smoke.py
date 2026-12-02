@@ -28,7 +28,7 @@ def fixture(tracking=True):
     <button data-rt-shop-look>Add selected</button><a href="/cart">View cart</a></div>
   </template>
   <template data-rt-slide data-rt-video="{SOCIAL}"><div class="rt-media"><div class="rt-social" data-rt-platform="tiktok" data-rt-id="1234567890123456789"><button data-rt-load>Load video</button><a href="https://www.tiktok.com/@test/video/1234567890123456789">Original</a></div></div><div class="rt-products">Social products</div></template>
-  <dialog aria-label="Watch and shop"><button data-rt-prev>Previous</button><span data-rt-position></span><button data-rt-share>Share</button><button data-rt-next>Next</button><button data-rt-close>Close video</button><div data-rt-content></div><div data-rt-status role="status"></div></dialog>
+  <dialog aria-label="Watch and shop"><button data-rt-prev>Previous</button><span data-rt-position></span><button data-rt-share>Share</button><button data-rt-next>Next</button><button data-rt-minimize hidden>Minimize</button><button data-rt-restore hidden>Restore</button><button data-rt-close>Close video</button><div data-rt-content></div><details class="rt-bag"><summary>Shopping bag</summary><div data-rt-bag></div></details><div data-rt-status role="status"></div></dialog>
 </div>
 <script>
 window.events=[];window.consents={{analytics:true,marketing:true}};
@@ -51,7 +51,8 @@ def run(browser, viewport, tracking=True):
           if(failNext){failNext=false;return new Response('{}',{status:422});}
           return new Response(JSON.stringify({sections:{'cart-icon-bubble':'<div id="cart-icon-bubble">3</div>'}}));
         }
-        if(url==='/en/cart.js')return new Response('{"item_count":3}');
+        if(url==='/en/cart.js')return new Response('{"item_count":3,"items":[{"key":"fixture-line","title":"Example item","quantity":1}]}');
+        if(url==='/en/cart/change.js'){const data=JSON.parse(options.body);cartRequests.push(data);return new Response(JSON.stringify({item_count:data.quantity,items:data.quantity?[{key:'fixture-line',title:'Example item',quantity:data.quantity}]:[]}));}
         throw new Error('Unexpected fixture fetch '+url);
       };
     }""")
@@ -66,6 +67,11 @@ def run(browser, viewport, tracking=True):
     assert page.locator('dialog .rt-hotspot').count() == 1
     page.locator('dialog .rt-cc').click()
     assert page.locator('dialog .rt-cc').get_attribute('aria-pressed') == 'true'
+    page.get_by_role('button', name='Minimize').click()
+    assert dialog.evaluate('(d)=>d.open && d.classList.contains("rt-minimized")')
+    assert page.evaluate('document.documentElement.style.overflow') == ''
+    page.get_by_role('button', name='Restore').click()
+    assert dialog.evaluate('(d)=>d.open && !d.classList.contains("rt-minimized")')
     page.locator('dialog select').first.select_option('102')
     page.get_by_role('button', name='Add first').click()
     page.wait_for_function('document.querySelector("[data-rt-status]").textContent.includes("Added to cart")')
@@ -76,6 +82,12 @@ def run(browser, viewport, tracking=True):
         assert 'properties' not in page.evaluate('cartRequests.at(-1)')['items'][0]
     assert dialog.evaluate('(d)=>d.open'), 'cart addition must not dismiss the player'
     assert page.locator('#cart-icon-bubble').inner_text() == '3'
+    page.locator('.rt-bag summary').click()
+    page.get_by_role('button', name='Increase quantity of Example item × 1').click()
+    page.wait_for_function('document.querySelector("[data-rt-bag]").textContent.includes("× 2")')
+    assert page.evaluate('cartRequests.at(-1).quantity') == 2
+    assert dialog.evaluate('(d)=>d.open')
+    page.locator('.rt-bag summary').click()
     page.evaluate('consents.marketing=false; events.length=0')
     page.get_by_role('button', name='Add selected').click()
     page.wait_for_function('document.querySelector("[data-rt-status]").textContent.includes("Added to cart")')
