@@ -4,8 +4,8 @@
 
 - Sixteen dependency-free Node tests: passed against Git-verified source and test files, including retained merchandise and stale order snapshots.
 - Three Chromium fixture runs (1280px, 390px tracking on, 390px tracking off): passed against the Git-verified storefront JS. No actual Shopify/third-party requests, video streaming or Liquid rendering were performed. The fixture exercises modal behavior, variant selection, timed hotspot/caption controls, single/multi-add, failures, consent, lazy iframe creation and focus return.
-- Reproduce with npm run validate:offline and scripts/storefront-smoke.py.
-- Original four SQLite migrations were previously checked; the current six-migration sequence must pass scripts/check-migrations.py.
+- Reproduce with npm run validate:offline, python scripts/check-migrations.py and python scripts/storefront-smoke.py. Local Chromium 144 ran the fixtures with Playwright 1.57.0. The test fixture does not use the actual Liquid/CSS, provider media, or a Shopify store.
+- All six SQLite migration files and the migration-check script match their Git blob hashes. Applied in-memory in sequence; integrity_check returned ok and all ten application tables plus reconciliation columns were present.
 
 ## Required CI and development-store checks
 

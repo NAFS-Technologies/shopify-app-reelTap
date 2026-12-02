@@ -9,7 +9,11 @@ export async function queueDataRequest(shop:string,payload:{data_request?:{id?:u
   const orderHashes=[...new Set(payload.orders_requested.map(value=>String(value)).filter(value=>/^\d{1,30}$/.test(value)).map(value=>orderHash(shop,value)))];
   if(orderHashes.length>10000)throw new Error("Data request exceeds supported size; manual processing required.");
   const id=createHmac("sha256",process.env.SHOPIFY_API_SECRET||"").update(shop+":privacy:"+ref).digest("hex");
-  await db.reelPrivacyRequest.upsert({where:{id},create:{id,shop,requestRef:ref,orderHashes:JSON.stringify(orderHashes)},update:{}});
+  await db.$transaction(async tx=>{
+    const redacted=await tx.reelOrder.findMany({where:{shop,redacted:true,id:{in:orderHashes}},select:{id:true}});
+    const removed=new Set(redacted.map(row=>row.id));
+    await tx.reelPrivacyRequest.upsert({where:{id},create:{id,shop,requestRef:ref,orderHashes:JSON.stringify(orderHashes.filter(hash=>!removed.has(hash)))},update:{}});
+  });
 }
 export async function privacyRequests(shop:string){
   return db.reelPrivacyRequest.findMany({where:{shop},select:{id:true,requestRef:true,createdAt:true,resolvedAt:true},orderBy:[{resolvedAt:"asc"},{createdAt:"asc"}],take:100});

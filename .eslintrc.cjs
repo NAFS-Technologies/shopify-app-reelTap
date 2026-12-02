@@ -23,6 +23,7 @@ module.exports = {
 
   // Base config
   extends: ["eslint:recommended"],
+  rules: {"no-empty": ["error", {allowEmptyCatch: true}]},
 
   overrides: [
     // React
@@ -62,7 +63,7 @@ module.exports = {
         "import/internal-regex": "^~/",
         "import/resolver": {
           node: {
-            extensions: [".ts", ".tsx"],
+            extensions: [".ts", ".tsx", ".js", ".mjs"],
           },
           typescript: {
             alwaysTryTypes: true,
@@ -84,6 +85,9 @@ module.exports = {
         ".graphqlrc.{js,ts}",
         "shopify.server.{js,ts}",
         "**/*.server.{js,ts}",
+        "app/routes/**/*.{ts,tsx}",
+        "scripts/*.mjs",
+        "tests/*.mjs",
       ],
       env: {
         node: true,

@@ -68,6 +68,7 @@ export async function reconcileOrder(shop:string,payload:OrderPayload){
   await db.$transaction(async tx=>{
     const existing=await tx.reelOrder.findUnique({where:{id:hash}});
     if(!existing&&(!hasTaggedLine(payload)||!await tx.reelPixel.findUnique({where:{shop}})))return;
+    if(!existing&&(!payload.created_at||!Number.isFinite(Date.parse(payload.created_at))||Date.parse(payload.created_at)<Date.now()-90*dayMs))return;
     const decision=snapshotDecision(payload,existing);
     if(decision==="ignore")return;
     const sourceUpdatedAt=new Date(payload.updated_at!);
@@ -96,6 +97,14 @@ export async function redactOrders(shop:string,ids:(string|number)[]){
   await db.$transaction(async tx=>{
     await tx.reelSale.deleteMany({where:{shop,orderId:{in:hashes}}});
     for(const id of new Set(hashes))await tx.reelOrder.upsert({where:{id},create:{id,shop,redacted:true},update:{redacted:true}});
+    const removed=new Set(hashes);
+    const requests=await tx.reelPrivacyRequest.findMany({where:{shop,resolvedAt:null},select:{id:true,orderHashes:true}});
+    for(const request of requests){
+      const previous:unknown=JSON.parse(request.orderHashes);
+      if(!Array.isArray(previous))continue;
+      const kept=previous.filter(value=>typeof value==="string"&&!removed.has(value));
+      if(kept.length!==previous.length)await tx.reelPrivacyRequest.update({where:{id:request.id},data:{orderHashes:JSON.stringify(kept)}});
+    }
   });
 }
 export async function prune(){

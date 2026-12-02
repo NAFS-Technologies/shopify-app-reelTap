@@ -5,7 +5,8 @@ import {authenticate} from "../shopify.server";
 import {privacyRequests,privacyReport,markDataRequestDelivered} from "../reeltap/privacy.server";
 export async function loader({request}:LoaderFunctionArgs){
   const {session}=await authenticate.admin(request);
-  return {requests:await privacyRequests(session.shop)};
+  const now=Date.now();
+  return {requests:(await privacyRequests(session.shop)).map(item=>({...item,overdue:!item.resolvedAt&&item.createdAt.getTime()+30*86400000<now}))};
 }
 export async function action({request}:ActionFunctionArgs){
   const {session}=await authenticate.admin(request);
@@ -39,7 +40,7 @@ export default function Privacy(){
         <s-stack direction="block" gap="base">
           <s-heading>Request {item.requestRef}</s-heading>
           <s-text>Received {new Date(item.createdAt).toLocaleDateString()} · Due {new Date(new Date(item.createdAt).getTime()+30*86400000).toLocaleDateString()}</s-text>
-          <s-badge tone={item.resolvedAt?"success":new Date(item.createdAt).getTime()+30*86400000<Date.now()?"critical":"warning"}>{item.resolvedAt?"Delivered":"Pending"}</s-badge>
+          <s-badge tone={item.resolvedAt?"success":item.overdue?"critical":"warning"}>{item.resolvedAt?"Delivered":"Pending"}</s-badge>
           {!item.resolvedAt&&<s-stack direction="inline" gap="base"><s-button disabled={f.state!=="idle"} onClick={()=>f.submit({intent:"report",id:item.id},{method:"POST"})}>Prepare report</s-button><s-button onClick={()=>setConfirm(item.id)}>Mark delivered</s-button></s-stack>}
           {confirm===item.id&&!item.resolvedAt&&<s-banner tone="warning">Confirm you have securely provided the response to the store owner. <s-button onClick={()=>{f.submit({intent:"delivered",id:item.id},{method:"POST"});setConfirm(null);}}>Confirm delivery</s-button><s-button onClick={()=>setConfirm(null)}>Cancel</s-button></s-banner>}
         </s-stack>
