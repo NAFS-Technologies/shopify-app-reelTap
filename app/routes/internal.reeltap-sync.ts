@@ -3,6 +3,7 @@ import type { ActionFunctionArgs } from "react-router";
 import db from "../db.server";
 import { unauthenticated } from "../shopify.server";
 import { listSources,getField,syncInstagram,instagramConfigured,refreshSmartPlaylists } from "../reeltap/shopify-content.server";
+import {syncTikTok,tiktokConfigured} from "../reeltap/tiktok.server";
 import {prune} from "../reeltap/analytics.server";
 const HOUR=3600000;
 export async function action({request}:ActionFunctionArgs){
@@ -30,9 +31,13 @@ export async function action({request}:ActionFunctionArgs){
         try{added+=(await syncInstagram(admin,getField(source,"username"))).added;}catch{failed++;}
       }
       const next=page.pageInfo.hasNextPage?page.pageInfo.endCursor:null;
+      let tiktokAdded=0;
+      if(!next&&tiktokConfigured()&&await db.reelTikTok.findFirst({where:{shop:domain,confirmed:true},select:{shop:true}})){
+        try{tiktokAdded=(await syncTikTok(admin,domain)).added;}catch{failed++;}
+      }
       const refreshed=next?0:await refreshSmartPlaylists(admin,domain);
       await db.reelSyncState.update({where:{shop:domain},data:{cursor:next,lastRun:now,lockedUntil:null,status:failed?"partial":"success",nextRun:new Date(Date.now()+(next?0:failed?HOUR:6*HOUR))}});
-      results.push({shop:domain,added,failed,refreshed,more:Boolean(next)});
+      results.push({shop:domain,added,tiktokAdded,failed,refreshed,more:Boolean(next)});
     }catch{
       await db.reelSyncState.updateMany({where:{shop:domain},data:{lockedUntil:null,status:"failed",nextRun:new Date(Date.now()+HOUR)}});
       results.push({shop:domain,error:"Sync failed"});

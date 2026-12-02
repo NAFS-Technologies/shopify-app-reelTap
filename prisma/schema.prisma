@@ -90,3 +90,22 @@ model ReelSale {
   @@index([orderId])
   @@index([createdAt])
 }
+
+model ReelOAuthState {
+  id String @id
+  shop String
+  expiresAt DateTime
+  @@index([shop])
+  @@index([expiresAt])
+}
+model ReelTikTok {
+  shop String @id
+  account String
+  access String
+  refresh String
+  expiresAt DateTime
+  refreshExpiresAt DateTime
+  refreshingUntil DateTime?
+  confirmed Boolean @default(false)
+  lastSync DateTime?
+}
