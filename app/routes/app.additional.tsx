@@ -1,3 +1,4 @@
+import {reserveUsage} from "../reeltap/quota.server";
 import {useState} from "react";
 import type {LoaderFunctionArgs,ActionFunctionArgs} from "react-router";
 import {useFetcher,useLoaderData} from "react-router";
@@ -19,6 +20,7 @@ export async function action({request}:ActionFunctionArgs){
     if(v("intent")==="delete"){await removeWidget(admin,v("handle"));return {error:false,message:"Preset removed. Blocks revert to their local settings."};}
     if(v("intent")!=="save")throw new Error("Unknown action.");
     await requireActivePlan(admin,session.shop);
+    if(v("new")==="true")await reserveUsage(admin,session.shop,"widgets");
     await saveWidget(admin,v("handle"),v("title"),JSON.parse(v("config")),v("new")==="true");
     return {error:false,message:"Preset saved. Place it in a ReelTap app block by entering its handle."};
   }catch(e){return {error:true,message:e instanceof Error?e.message:"Could not save preset."};}

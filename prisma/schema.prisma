@@ -160,3 +160,12 @@ model ReelSubmission {
   @@unique([shop,permalink])
   @@index([shop,createdAt])
 }
+
+model ReelUsage {
+  shop String
+  month String
+  kind String
+  count Int @default(0)
+  @@id([shop,month,kind])
+  @@index([month])
+}

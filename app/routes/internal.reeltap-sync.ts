@@ -1,3 +1,4 @@
+import {reserveUsage} from "../reeltap/quota.server";
 import {requireActivePlan} from "../reeltap/pricing.server";
 import { timingSafeEqual } from "node:crypto";
 import type { ActionFunctionArgs } from "react-router";
@@ -32,12 +33,12 @@ export async function action({request}:ActionFunctionArgs){
       const page=instagramConfigured()?await listSources(admin,state.cursor,5):{nodes:[],pageInfo:{hasNextPage:false,endCursor:null}};
       let failed=0,added=0;
       for(const source of page.nodes){
-        try{added+=(await syncInstagram(admin,getField(source,"username"))).added;}catch{failed++;}
+        try{await reserveUsage(admin,domain,"syncs");added+=(await syncInstagram(admin,getField(source,"username"))).added;}catch{failed++;}
       }
       const next=page.pageInfo.hasNextPage?page.pageInfo.endCursor:null;
       let tiktokAdded=0;
       if(!next&&tiktokConfigured()&&await db.reelTikTok.findFirst({where:{shop:domain,confirmed:true},select:{shop:true}})){
-        try{tiktokAdded=(await syncTikTok(admin,domain)).added;}catch{failed++;}
+        try{await reserveUsage(admin,domain,"syncs");tiktokAdded=(await syncTikTok(admin,domain)).added;}catch{failed++;}
       }
       const refreshed=next?0:await refreshSmartPlaylists(admin,domain);
       await db.reelSyncState.update({where:{shop:domain},data:{cursor:next,lastRun:now,lockedUntil:null,status:failed?"partial":"success",nextRun:new Date(Date.now()+(next?0:failed?HOUR:4*HOUR))}});

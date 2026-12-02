@@ -1,3 +1,4 @@
+import {reserveUsage} from "../reeltap/quota.server";
 import type {ActionFunctionArgs,LoaderFunctionArgs} from "react-router";
 import {useFetcher,useLoaderData} from "react-router";
 import {authenticate} from "../shopify.server";
@@ -9,7 +10,7 @@ export async function action({request}:ActionFunctionArgs){
   try{
     if(intent==="create"){await requireActivePlan(admin,session.shop);return {error:false,message:"New submission link created. Copy it now.",url:await createIntake(session.shop)};}
     if(intent==="revoke"){await revokeIntake(session.shop);return {error:false,message:"Submission link disabled."};}
-    if(intent==="approve")await requireActivePlan(admin,session.shop);
+    if(intent==="approve"){await requireActivePlan(admin,session.shop);await reserveUsage(admin,session.shop,"imports");}
     await moderateSubmission(admin,session.shop,String(f.get("id")||""),intent);
     return {error:false,message:"Submission updated. Approved new videos are imported as drafts."};
   }catch(e){return {error:true,message:e instanceof Error?e.message:"Request failed."};}
