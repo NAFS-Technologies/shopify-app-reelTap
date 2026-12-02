@@ -90,7 +90,7 @@ export async function cancelOrder(shop:string,payload:OrderPayload){
   });
 }
 export async function removeShopData(shop:string){
-  await db.$transaction([db.reelSale.deleteMany({where:{shop}}),db.reelOrder.deleteMany({where:{shop}}),db.reelEvent.deleteMany({where:{shop}}),db.reelPixel.deleteMany({where:{shop}}),db.reelUpload.deleteMany({where:{shop}}),db.reelSyncState.deleteMany({where:{shop}}),db.reelTikTok.deleteMany({where:{shop}}),db.reelOAuthState.deleteMany({where:{shop}}),db.reelPrivacyRequest.deleteMany({where:{shop}}),db.reelCampaign.deleteMany({where:{shop}}),db.session.deleteMany({where:{shop}})]);
+  await db.$transaction([db.reelSale.deleteMany({where:{shop}}),db.reelOrder.deleteMany({where:{shop}}),db.reelEvent.deleteMany({where:{shop}}),db.reelPixel.deleteMany({where:{shop}}),db.reelUpload.deleteMany({where:{shop}}),db.reelSyncState.deleteMany({where:{shop}}),db.reelTikTok.deleteMany({where:{shop}}),db.reelOAuthState.deleteMany({where:{shop}}),db.reelPrivacyRequest.deleteMany({where:{shop}}),db.reelCampaign.deleteMany({where:{shop}}),db.reelIntake.deleteMany({where:{shop}}),db.reelSubmission.deleteMany({where:{shop}}),db.session.deleteMany({where:{shop}})]);
 }
 export async function redactOrders(shop:string,ids:(string|number)[]){
   const hashes=ids.map(String).filter(id=>/^\d{1,30}$/.test(id)).map(id=>orderHash(shop,id));
@@ -109,18 +109,18 @@ export async function redactOrders(shop:string,ids:(string|number)[]){
 }
 export async function prune(){
   const before=new Date(Date.now()-90*dayMs);
-  await db.$transaction([db.reelEvent.deleteMany({where:{createdAt:{lt:before}}}),db.reelSale.deleteMany({where:{createdAt:{lt:before}}}),db.reelOrder.deleteMany({where:{createdAt:{lt:before}}}),db.reelUpload.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelOAuthState.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelPrivacyRequest.deleteMany({where:{resolvedAt:{lt:before}}})]);
+  await db.$transaction([db.reelEvent.deleteMany({where:{createdAt:{lt:before}}}),db.reelSale.deleteMany({where:{createdAt:{lt:before}}}),db.reelOrder.deleteMany({where:{createdAt:{lt:before}}}),db.reelUpload.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelOAuthState.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelPrivacyRequest.deleteMany({where:{resolvedAt:{lt:before}}}),db.reelIntake.deleteMany({where:{expiresAt:{lt:new Date()}}}),db.reelSubmission.deleteMany({where:{createdAt:{lt:before},status:{in:["rejected","duplicate"]}}})]);
 }
-export async function report(shop:string,days:number){
-  const since=new Date(Date.now()-days*dayMs);
+export async function report(shop:string,days:number,offset=0){
+  const until=new Date(Date.now()-offset*dayMs),since=new Date(until.getTime()-days*dayMs);
   const [events,byVideo,sales,orders,byWidget,videoSales,widgetSales]=await Promise.all([
-    db.reelEvent.groupBy({by:["kind"],where:{shop,createdAt:{gte:since}},_sum:{amount:true}}),
-    db.reelEvent.groupBy({by:["video","kind"],where:{shop,createdAt:{gte:since}},_sum:{amount:true}}),
-    db.reelSale.groupBy({by:["currency"],where:{shop,createdAt:{gte:since}},_sum:{amountMicros:true,quantity:true}}),
-    db.reelSale.findMany({where:{shop,createdAt:{gte:since}},select:{orderId:true},distinct:["orderId"]}),
-    db.reelEvent.groupBy({by:["widget","kind"],where:{shop,createdAt:{gte:since}},_sum:{amount:true}}),
-    db.reelSale.groupBy({by:["video","currency"],where:{shop,createdAt:{gte:since}},_sum:{amountMicros:true,quantity:true}}),
-    db.reelSale.groupBy({by:["widget","currency"],where:{shop,createdAt:{gte:since}},_sum:{amountMicros:true,quantity:true}})
+    db.reelEvent.groupBy({by:["kind"],where:{shop,createdAt:{gte:since,lt:until}},_sum:{amount:true}}),
+    db.reelEvent.groupBy({by:["video","kind"],where:{shop,createdAt:{gte:since,lt:until}},_sum:{amount:true}}),
+    db.reelSale.groupBy({by:["currency"],where:{shop,createdAt:{gte:since,lt:until}},_sum:{amountMicros:true,quantity:true}}),
+    db.reelSale.findMany({where:{shop,createdAt:{gte:since,lt:until}},select:{orderId:true},distinct:["orderId"]}),
+    db.reelEvent.groupBy({by:["widget","kind"],where:{shop,createdAt:{gte:since,lt:until}},_sum:{amount:true}}),
+    db.reelSale.groupBy({by:["video","currency"],where:{shop,createdAt:{gte:since,lt:until}},_sum:{amountMicros:true,quantity:true}}),
+    db.reelSale.groupBy({by:["widget","currency"],where:{shop,createdAt:{gte:since,lt:until}},_sum:{amountMicros:true,quantity:true}})
   ]);
   const counts=Object.fromEntries(events.map(e=>[e.kind,e._sum.amount||0]));
   const summarize=(rows:{video?:string;widget?:string;kind:string;_sum:{amount:number|null}}[],key:"video"|"widget",saleIds:string[])=>{

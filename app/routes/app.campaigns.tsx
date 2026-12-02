@@ -26,7 +26,7 @@ export default function Campaigns(){
   return <s-page heading="Campaigns"><s-section heading="Schedule a video"><s-stack gap="base">
     <s-paragraph>Times use UTC. The configured scheduler publishes and unpublishes approved videos at the next eligible run. Manual edits do not cancel a schedule.</s-paragraph>
     <s-text-field label="Video handle" value={handle} onInput={e=>{setHandle(e.currentTarget.value);setTitle("");}}/><s-button onClick={()=>setBrowse(!browse)}>{browse?"Close library":"Choose video"}</s-button>
-    {browse&&<MediaPicker kind="library" onSelect={item=>{const v=item as typeof item&{handle?:string};if(v.handle){setHandle(v.handle);setTitle(v.title);setBrowse(false);}}}/>}
+    {browse&&<MediaPicker kind="library" onSelect={item=>{if(item.handle){setHandle(item.handle);setTitle(item.title);setBrowse(false);}}}/>}
     {title&&<s-text>{title}</s-text>}
     <label>Publish at (UTC) <input type="datetime-local" value={start} onChange={e=>setStart(e.target.value)}/></label><label>Unpublish at (UTC) <input type="datetime-local" value={end} onChange={e=>setEnd(e.target.value)}/></label>
     <s-checkbox label="I approve publishing this video and have the necessary rights." checked={rights} onChange={e=>setRights(e.currentTarget.checked)}/>

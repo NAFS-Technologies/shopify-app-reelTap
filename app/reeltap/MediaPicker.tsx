@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {useFetcher} from "react-router";
-type Item={id:string;title:string;cover:string};
+type Item={id:string;title:string;cover:string;handle?:string};
 type Data={files?:Item[];videos?:Item[];pageInfo:{hasNextPage:boolean;endCursor:string|null}};
 export default function MediaPicker({kind,onSelect}:{kind:"image"|"video"|"library";onSelect:(item:Item)=>void}){
   const fetcher=useFetcher<Data>(),[q,setQ]=useState(""),[applied,setApplied]=useState("");

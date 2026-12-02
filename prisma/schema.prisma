@@ -137,3 +137,24 @@ model ReelCampaign {
   @@id([shop,handle])
   @@index([shop,nextAttempt])
 }
+
+model ReelIntake {
+  id String @id
+  shop String
+  expiresAt DateTime
+  revoked Boolean @default(false)
+  count Int @default(0)
+  @@index([shop])
+  @@index([expiresAt])
+}
+model ReelSubmission {
+  id String @id
+  shop String
+  permalink String
+  creator String
+  rights Boolean
+  status String @default("pending")
+  createdAt DateTime @default(now())
+  @@unique([shop,permalink])
+  @@index([shop,createdAt])
+}

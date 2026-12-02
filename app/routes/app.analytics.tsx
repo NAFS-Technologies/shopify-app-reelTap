@@ -1,3 +1,4 @@
+import {csvRows,percentChange} from "../reeltap/report.mjs";
 import {requireActivePlan} from "../reeltap/pricing.server";
 import type {ActionFunctionArgs,LoaderFunctionArgs} from "react-router";
 import {useFetcher,useLoaderData} from "react-router";
@@ -7,8 +8,8 @@ import {listVideos,videoView} from "../reeltap/shopify-content.server";
 export async function loader({request}:LoaderFunctionArgs){
   const {admin,session}=await authenticate.admin(request);
   const raw=Number(new URL(request.url).searchParams.get("days")),days=[7,30,90].includes(raw)?raw:30;
-  const [data,pixel,library]=await Promise.all([report(session.shop,days),pixelStatus(admin,session.shop),listVideos(admin)]);
-  return {data,pixel,days,names:Object.fromEntries(library.nodes.map(v=>{const video=videoView(v);return [video.handle,video.title];}))};
+  const [data,prior,pixel,library]=await Promise.all([report(session.shop,days),days<=30?report(session.shop,days,days):Promise.resolve(null),pixelStatus(admin,session.shop),listVideos(admin,null,100)]);
+  return {data,prior,pixel,days,names:Object.fromEntries(library.nodes.map(v=>{const video=videoView(v);return [video.handle,video.title];}))};
 }
 export async function action({request}:ActionFunctionArgs){
   const {admin,session}=await authenticate.admin(request);
@@ -21,9 +22,11 @@ export async function action({request}:ActionFunctionArgs){
   }catch(e){return {error:true,message:e instanceof Error?e.message:"Settings update failed."};}
 }
 export default function Analytics(){
-  const {data,pixel,days,names}=useLoaderData<typeof loader>(),f=useFetcher<typeof action>(),c=data.counts;
+  const {data,prior,pixel,days,names}=useLoaderData<typeof loader>(),f=useFetcher<typeof action>(),c=data.counts;
   const format=(rows:{id:string;currency:string;amount:number}[],id:string)=>rows.filter(r=>r.id===id).map(r=>r.amount.toLocaleString(undefined,{style:"currency",currency:r.currency})).join(" · ")||"—";
-  return <s-page heading="Analytics">
+  const exportCSV=()=>{const rows=[["Video","Title","Impressions","Opens","Plays","Items added","Paid merchandise"],...data.videos.map(v=>[v.id,names[v.id]||v.id,v.metrics.impression||0,v.metrics.open||0,v.metrics.play||0,v.metrics.add_to_cart||0,format(data.videoSales,v.id)])];const url=URL.createObjectURL(new Blob([csvRows(rows)],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="reeltap-video-performance-"+days+"-days.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+  const change=prior?percentChange(c.open||0,prior.counts.open||0):null;
+  return <s-page heading="Analytics"><s-button slot="primary-action" onClick={exportCSV}>Export CSV</s-button>
     <s-section heading="Tracking">
       <s-paragraph>When tracking is enabled, engagement is collected through Shopify’s analytics-consent gate. Cart-line attribution requires both analytics and marketing processing permission and is estimated from authenticated order webhooks. Disabling tracking stops new attribution, while previously attributed orders can still be reconciled.</s-paragraph>
       <s-stack direction="inline" gap="base"><s-badge tone={pixel.enabled&&pixel.configured?"success":"neutral"}>{pixel.enabled&&pixel.configured?"Pixel active":"Pixel inactive or setup required"}</s-badge>
@@ -33,6 +36,8 @@ export default function Analytics(){
       {f.data&&<s-banner tone={f.data.error?"critical":"success"}>{f.data.message}</s-banner>}
     </s-section>
     <s-section heading={"Last "+days+" days"}>
+      {prior&&<s-paragraph>Player opens vs previous {days} days: {change===null?"No prior baseline":(change>=0?"+":"")+change.toFixed(1)+"%"}. </s-paragraph>}
+      <s-box padding="base" background="subdued"><s-heading>Engagement funnel</s-heading>{[["Impressions",c.impression||0],["Opens",c.open||0],["Product clicks",c.product_click||0],["Items added",c.add_to_cart||0],["Tagged paid orders",data.orders]].map(([name,value])=><div key={name} style={{margin:"8px 0"}}><div style={{display:"flex",justifyContent:"space-between"}}><span>{name}</span><span>{value}</span></div><div style={{height:8,background:"#e3e3e3",borderRadius:4}}><div style={{width:Math.min(100,Number(value)/Math.max(1,c.impression||0,c.open||0,c.product_click||0,c.add_to_cart||0,data.orders)*100)+"%",height:8,background:"#008060",borderRadius:4}}/></div></div>)}<s-text>Event counts, not unique visitor conversion rates.</s-text></s-box>
       <s-stack direction="inline" gap="base">{[7,30,90].map(d=><s-button key={d} href={"/app/analytics?days="+d} variant={days===d?"primary":"secondary"}>{d} days</s-button>)}</s-stack>
       <s-stack direction="inline" gap="base">
         {[["Card impressions",c.impression||0],["Player opens",c.open||0],["Playback starts",c.play||0],["Completed plays",c.complete||0],["Watch seconds",c.watch||0],["Product clicks",c.product_click||0],["Items added",c.add_to_cart||0],["Checkout signals",c.checkout_started||0],["Tagged paid orders",data.orders],["Playback completion %",c.play?Math.min(100,Math.round((c.complete||0)/c.play*100)):0],["Watch seconds per start",c.play?Math.round((c.watch||0)/c.play):0]].map(([name,value])=><s-box key={name} padding="base" borderWidth="base" borderRadius="base"><s-text>{name}</s-text><s-heading>{Number(value).toLocaleString()}</s-heading></s-box>)}
