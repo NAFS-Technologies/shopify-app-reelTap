@@ -310,3 +310,5 @@ export async function runProductIndexBatch(admin:Admin,after:string|null){
   for(const entry of page.nodes){const video=videoView(entry);await syncProductIndex(admin,video.id,[],video.products,video.published);indexed++;}
   return {cursor:page.pageInfo.hasNextPage?page.pageInfo.endCursor:null,indexed};
 }
+
+export async function hasNativeFile(admin:Admin,id:string){return Boolean(await find(admin,VIDEO,handleFor("shopify",id)));}

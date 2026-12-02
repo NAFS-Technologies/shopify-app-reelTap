@@ -1,3 +1,4 @@
+import {runMaintenance,operation} from "../reeltap/maintenance.server";
 import {reserveUsage} from "../reeltap/quota.server";
 import {requireActivePlan} from "../reeltap/pricing.server";
 import { timingSafeEqual } from "node:crypto";
@@ -23,7 +24,7 @@ export async function action({request}:ActionFunctionArgs){
   const installed=await db.session.findMany({where:{isOnline:false,shop:shop||{gt:after}},select:{shop:true},distinct:["shop"],orderBy:{shop:"asc"},take:3});
   const results=[];
   for(const {shop:domain} of installed){
-    try{const {admin}=await unauthenticated.admin(domain);await runCampaigns(admin,domain);}catch{/* Campaign retry remains scheduled. */}
+    try{const {admin}=await unauthenticated.admin(domain);const campaigns=await runCampaigns(admin,domain);await operation(domain,"campaigns",campaigns.failed?"attention":"ok",campaigns.done);await runMaintenance(admin,domain);}catch{await operation(domain,"maintenance","attention").catch(()=>{}); }
     await db.reelSyncState.upsert({where:{shop:domain},create:{shop:domain},update:{}});
     const lock=await db.reelSyncState.updateMany({where:{shop:domain,nextRun:{lte:now},OR:[{lockedUntil:null},{lockedUntil:{lt:now}}]},data:{lockedUntil:new Date(Date.now()+15*60000),status:"running"}});
     if(!lock.count)continue;
@@ -45,9 +46,11 @@ export async function action({request}:ActionFunctionArgs){
       }
       const refreshed=next?0:await refreshSmartPlaylists(admin,domain);
       await db.reelSyncState.update({where:{shop:domain},data:{cursor:next,lastRun:now,lockedUntil:null,status:failed?"partial":"success",nextRun:new Date(Date.now()+(next?0:failed?HOUR:4*HOUR))}});
+      await operation(domain,"sync",failed?"attention":"ok",added+tiktokAdded);
       results.push({shop:domain,added,tiktokAdded,failed,refreshed,more:Boolean(next)});
     }catch{
       await db.reelSyncState.updateMany({where:{shop:domain},data:{lockedUntil:null,status:"failed",nextRun:new Date(Date.now()+HOUR)}});
+      await operation(domain,"sync","attention").catch(()=>{});
       results.push({shop:domain,error:"Sync failed"});
     }
   }

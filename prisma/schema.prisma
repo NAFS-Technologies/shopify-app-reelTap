@@ -161,6 +161,7 @@ model ReelSubmission {
   intakeId String?
   uploadTicket String?
   fileId String?
+  cleanupAt DateTime?
   rights Boolean
   status String @default("pending")
   createdAt DateTime @default(now())
@@ -196,4 +197,13 @@ model ReelExperiment {
   createdAt DateTime @default(now())
   @@index([shop,createdAt])
   @@index([createdAt])
+}
+
+model ReelOperation {
+  shop String
+  kind String
+  status String
+  count Int @default(0)
+  checkedAt DateTime @default(now())
+  @@id([shop,kind])
 }
