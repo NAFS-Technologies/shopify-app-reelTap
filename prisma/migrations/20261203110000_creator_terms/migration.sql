@@ -1,0 +1,1 @@
+CREATE TABLE "ReelCreator" ("shop" TEXT NOT NULL,"name" TEXT NOT NULL,"rateBps" INTEGER NOT NULL DEFAULT 0,"reference" TEXT NOT NULL DEFAULT '',"approved" BOOLEAN NOT NULL DEFAULT false,"updatedAt" DATETIME NOT NULL,PRIMARY KEY("shop","name"));

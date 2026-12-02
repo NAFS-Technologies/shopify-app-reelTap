@@ -1,120 +1,61 @@
 {% assign entries = shop.metaobjects["$app:reeltap_video"].values %}
+{% assign preset_key = block.settings.preset_handle | strip | downcase %}
+{% assign preset = shop.metaobjects["$app:reeltap_widget"][preset_key].config.value %}
+{% assign rt_layout = block.settings.layout %}
+{% assign rt_heading = block.settings.heading %}
+{% assign rt_mobile = block.settings.mobile_cards %}
+{% assign rt_desktop = block.settings.desktop_cards %}
+{% assign rt_radius = block.settings.radius %}
+{% assign rt_limit = block.settings.limit %}
+{% assign rt_autoplay = true %}
+{% assign rt_titles = true %}
+{% assign rt_previews = false %}
+{% assign rt_cta = false %}
+{% assign rt_next = false %}
+{% if preset != blank %}
+  {% assign rt_layout = preset.layout %}
+  {% assign rt_heading = preset.heading %}
+  {% assign rt_mobile = preset.mobile %}
+  {% assign rt_desktop = preset.desktop %}
+  {% assign rt_radius = preset.radius %}
+  {% assign rt_limit = preset.limit %}
+  {% assign rt_autoplay = preset.autoplay %}
+  {% assign rt_titles = preset.showTitle %}
+  {% assign rt_previews = preset.previews %}
+  {% assign rt_cta = preset.showCTA %}
+  {% assign rt_next = preset.autoNext %}
+{% endif %}
 {% assign curated_handle = block.settings.playlist_handle | strip | downcase %}
+{% if preset != blank and preset.playlist != blank %}{% assign curated_handle = preset.playlist %}{% endif %}
 {% if curated_handle != blank %}
   {% assign curated = shop.metaobjects["$app:reeltap_playlist"][curated_handle] %}
   {% assign entries = curated.videos.value %}
 {% endif %}
 {% assign playlist = block.settings.playlist | strip | downcase %}
-{% assign count = 0 %}
-<div class="rt-widget rt-{{ block.settings.layout }}" data-reeltap data-rt-tracking="{% if app.metafields.reeltap.tracking_enabled.value == true %}true{% else %}false{% endif %}" data-rt-layout="{{ block.settings.layout }}" data-rt-widget="{{ block.id | escape }}" style="--rt-radius: {{ block.settings.radius }}px; --rt-mobile: {{ block.settings.mobile_cards }}; --rt-desktop: {{ block.settings.desktop_cards }}; --rt-bottom: {{ block.settings.floating_bottom }}px;" {{ block.shopify_attributes }}>
-  <h2>{{ block.settings.heading | escape }}</h2>
-  <div class="rt-track">
-    {% for entry in entries limit: 50 %}
-      {% if entry == blank %}{% continue %}{% endif %}
-      {% assign entry_playlist = entry.playlist.value | strip | downcase %}
-      {% if curated_handle == blank and playlist != blank and entry_playlist != playlist %}{% continue %}{% endif %}
-      {% if block.settings.current_product_only %}
-        {% if product == blank %}{% continue %}{% endif %}
-        {% assign matching = false %}
-        {% for tagged in entry.products.value %}
-          {% if tagged.id == product.id %}{% assign matching = true %}{% break %}{% endif %}
-        {% endfor %}
-        {% unless matching %}{% continue %}{% endunless %}
-      {% endif %}
-      {% if block.settings.in_stock_only %}
-        {% assign has_stock = false %}
-        {% for tagged in entry.products.value %}
-          {% if tagged.available %}{% assign has_stock = true %}{% break %}{% endif %}
-        {% endfor %}
-        {% unless has_stock %}{% continue %}{% endunless %}
-      {% endif %}
-      {% if count >= block.settings.limit %}{% break %}{% endif %}
-      {% assign count = count | plus: 1 %}
-      {% assign media = entry.video_file.value %}
-      {% assign cover = entry.thumbnail.value | first %}
-      <button type="button" class="rt-card" data-rt-open="{{ count | minus: 1 }}" data-rt-video="{{ entry.system.handle | escape }}" aria-label="Watch {{ entry.title.value | escape }}">
-        <span class="rt-poster">
-          {% if cover.preview_image != blank %}
-            {{ cover.preview_image | image_url: width: 480 | image_tag: loading: 'lazy', widths: '160,240,360,480', alt: '' }}
-          {% elsif media.preview_image != blank %}
-            {{ media.preview_image | image_url: width: 480 | image_tag: loading: 'lazy', widths: '160,240,360,480', alt: '' }}
-          {% else %}
-            <span class="rt-provider">{{ entry.platform.value | capitalize | escape }}</span>
-          {% endif %}
-          <span class="rt-play" aria-hidden="true">▶</span>
-        </span>
-        <span class="rt-card-title">{{ entry.title.value | escape }}</span>
-      </button>
-      <template data-rt-slide data-rt-video="{{ entry.system.handle | escape }}">
-        <div class="rt-media" data-rt-timing="{{ entry.timing.value | json | escape }}" data-rt-captions="{{ entry.captions.value | json | escape }}">
-          {% if entry.platform.value == 'shopify' and media != blank %}
-            {{ media | video_tag: controls: true, autoplay: false, muted: true, loop: false, playsinline: true, preload: 'none', image_size: '720x' }}
-          {% elsif entry.platform.value == 'instagram' or entry.platform.value == 'tiktok' %}
-            <div class="rt-social" data-rt-platform="{{ entry.platform.value | escape }}" data-rt-id="{{ entry.external_id.value | escape }}">
-              <p>Load this video from {{ entry.platform.value | capitalize | escape }}. The provider may use cookies.</p>
-              <button type="button" data-rt-load>Load video</button>
-              <a href="{{ entry.permalink.value | escape }}" target="_blank" rel="noopener noreferrer">Open original video</a>
-            </div>
-          {% else %}
-            <p>Video unavailable.</p>
-          {% endif %}
-        </div>
-        <div class="rt-products">
-          <h3>{{ entry.title.value | escape }}</h3>
-          {% for tagged in entry.products.value limit: 10 %}
-            {% if tagged == blank %}{% continue %}{% endif %}
-            <div class="rt-product" data-rt-product="gid://shopify/Product/{{ tagged.id }}">
-              <a href="{{ tagged.url }}" data-rt-product-link>
-                {% if tagged.featured_image %}
-                  {{ tagged.featured_image | image_url: width: 160 | image_tag: loading: 'lazy', alt: '' }}
-                {% endif %}
-                <span>{{ tagged.title | escape }}<small>{{ tagged.price | money }}{% if tagged.price_varies %} and up{% endif %}</small></span>
-              </a>
-              <details class="rt-quick"><summary>Product details</summary><p>{{ tagged.description | strip_html | truncate: 300 | escape }}</p><a href="{{ tagged.url }}" data-rt-product-link>View product</a></details>
-              {% if tagged.variants.size >= 250 or tagged.requires_selling_plan %}
-                <a href="{{ tagged.url }}" data-rt-product-link>Choose options on product page</a>
-              {% else %}
-              <form data-rt-cart>
-                {% if block.settings.shop_look and tagged.available %}<label class="rt-include"><input type="checkbox" data-rt-include checked> Include in selection</label>{% endif %}
-                <label>Option
-                  <select name="id" required>
-                    {% for variant in tagged.variants %}
-                      <option value="{{ variant.id }}" {% unless variant.available %}disabled{% endunless %} {% if variant.id == tagged.selected_or_first_available_variant.id %}selected{% endif %}>{{ variant.title | escape }} — {{ variant.price | money }}{% unless variant.available %} (Sold out){% endunless %}</option>
-                    {% endfor %}
-                  </select>
-                </label>
-                <button type="submit" {% unless tagged.available %}disabled{% endunless %}>{% if tagged.available %}Add to cart{% else %}Sold out{% endif %}</button>
-              </form>
-              {% endif %}
-            </div>
-          {% else %}
-            <p>No products tagged for this video.</p>
-          {% endfor %}
-          {% if block.settings.shop_look and entry.products.value.size > 1 %}<button type="button" class="rt-shop-look" data-rt-shop-look>Add selected items to cart</button>{% endif %}
-          {% if entry.transcript.value != blank %}<details class="rt-transcript"><summary>Video transcript</summary><p>{{ entry.transcript.value | escape | newline_to_br }}</p></details>{% endif %}
-          <a href="{{ routes.cart_url }}" class="rt-cart-link">View cart</a>
-        </div>
-      </template>
-    {% endfor %}
-  </div>
-  {% if count > 0 %}
-    <dialog class="rt-dialog" aria-label="Watch and shop">
-      <div class="rt-toolbar">
-        <button type="button" data-rt-prev aria-label="Previous video">←</button>
-        <span data-rt-position aria-live="polite"></span>
-        <button type="button" data-rt-share aria-label="Share video">Share</button>
-        <button type="button" data-rt-next aria-label="Next video">→</button>
-        <button type="button" data-rt-close aria-label="Close video">×</button>
-      </div>
-      <div data-rt-content class="rt-content"></div>
-      <div data-rt-status class="rt-status" role="status" aria-live="polite"></div>
-    </dialog>
-  {% elsif request.design_mode %}
-    <p>{{ 'reeltap.empty_preview' | t }}</p>
-  {% else %}
-    <style>.rt-widget[data-rt-widget="{{ block.id | escape }}"]{display:none}</style>
+{% assign rt_indexed = false %}
+{% if block.settings.current_product_only and product != blank and curated_handle == blank %}
+  {% assign index_handle = 'product-' | append: product.id %}
+  {% assign product_feed = shop.metaobjects["$app:reeltap_product_feed"][index_handle] %}
+  {% if product_feed != blank %}
+    {% assign entries = product_feed.videos.value %}
+    {% assign rt_indexed = true %}
   {% endif %}
-</div>
+{% endif %}
+{% assign rt_tracking = false %}
+{% if app.metafields.reeltap.tracking_enabled.value == true %}{% assign rt_tracking = true %}{% endif %}
+{% assign count = 0 %}
+{% assign language = request.locale.iso_code | split: '-' | first %}
+{% assign rtl_languages = 'ar,fa,he,ur' | split: ',' %}
+{% capture rt_strings %}{"loading_page":{{ "reeltap.loading_page" | t | json }},"page_error":{{ "reeltap.page_error" | t | json }},"minimize":{{ "reeltap.minimize" | t | json }},"restore":{{ "reeltap.restore" | t | json }},"shop_now":{{ "reeltap.shop_now" | t | json }},"watch_shop":{{ "reeltap.watch_shop" | t | json }},"cart_updated":{{ "reeltap.cart_updated" | t | json }},"cart_error":{{ "reeltap.cart_error" | t | json }},"cart_unavailable":{{ "reeltap.cart_unavailable" | t | json }},"empty_bag":{{ "reeltap.empty_bag" | t | json }},"remove":{{ "reeltap.remove" | t | json }},"adding":{{ "reeltap.adding" | t | json }},"added":{{ "reeltap.added" | t | json }},"add_failed":{{ "reeltap.add_failed" | t | json }},"select_product":{{ "reeltap.select_product" | t | json }},"copied":{{ "reeltap.copied" | t | json }},"copy_failed":{{ "reeltap.copy_failed" | t | json }},"captions":{{ "reeltap.captions" | t | json }},"shop_product":{{ "reeltap.shop_product" | t | json }},"playback_error":{{ "reeltap.playback_error" | t | json }},"social_error":{{ "reeltap.social_error" | t | json }}}{% endcapture %}
+{% if rt_heading == 'Watch & Shop' %}{% assign rt_heading = 'reeltap.watch_shop' | t %}{% endif %}
+{% if rt_layout == 'feed' and curated_handle == blank and rt_indexed == false %}
+  {% paginate shop.metaobjects["$app:reeltap_video"].values by rt_limit %}
+    {% assign entries = shop.metaobjects["$app:reeltap_video"].values %}
+    {% render 'reeltap-widget', entries: entries, block: block, section: section, preset: preset, rt_layout: rt_layout, rt_heading: rt_heading, rt_mobile: rt_mobile, rt_desktop: rt_desktop, rt_radius: rt_radius, rt_limit: rt_limit, rt_autoplay: rt_autoplay, rt_titles: rt_titles, rt_previews: rt_previews, rt_cta: rt_cta, rt_next: rt_next, curated_handle: curated_handle, playlist: playlist, rtl_languages: rtl_languages, language: language, rt_strings: rt_strings, rt_tracking: rt_tracking, product: product, pagination: paginate %}
+  {% endpaginate %}
+{% else %}
+  {% render 'reeltap-widget', entries: entries, block: block, section: section, preset: preset, rt_layout: rt_layout, rt_heading: rt_heading, rt_mobile: rt_mobile, rt_desktop: rt_desktop, rt_radius: rt_radius, rt_limit: rt_limit, rt_autoplay: rt_autoplay, rt_titles: rt_titles, rt_previews: rt_previews, rt_cta: rt_cta, rt_next: rt_next, curated_handle: curated_handle, playlist: playlist, rtl_languages: rtl_languages, language: language, rt_strings: rt_strings, rt_tracking: rt_tracking, product: product %}
+{% endif %}
 {% schema %}
 {
   "name": "ReelTap Watch & Shop",
@@ -122,18 +63,180 @@
   "stylesheet": "reeltap.css",
   "javascript": "reeltap.js",
   "settings": [
-    {"type":"text","id":"heading","label":"Heading","default":"Watch & Shop"},
-    {"type":"text","id":"playlist","label":"Collection label","info":"Used only when curated playlist is empty"},
-    {"type":"text","id":"playlist_handle","label":"Curated playlist handle"},
-    {"type":"checkbox","id":"in_stock_only","label":"Only videos with available products","default":false},
-    {"type":"checkbox","id":"current_product_only","label":"Only videos tagged to current product","default":false},
-    {"type":"select","id":"layout","label":"Layout","default":"carousel","options":[{"value":"carousel","label":"Carousel"},{"value":"gallery","label":"Gallery"},{"value":"feed","label":"Watch & Shop page"},{"value":"stories","label":"Stories"},{"value":"floating","label":"Floating video"},{"value":"banner","label":"Video banner"}]},
-    {"type":"select","id":"mobile_cards","label":"Mobile cards","default":"2.25","options":[{"value":"1.25","label":"1.25"},{"value":"2","label":"2"},{"value":"2.25","label":"2.25"},{"value":"3.25","label":"3.25"},{"value":"4","label":"4"}]},
-    {"type":"select","id":"desktop_cards","label":"Desktop cards","default":"5.25","options":[{"value":"3.25","label":"3.25"},{"value":"4","label":"4"},{"value":"5.25","label":"5.25"},{"value":"6","label":"6"},{"value":"8","label":"8"}]},
-    {"type":"checkbox","id":"shop_look","label":"Enable add selected items","default":true},
-    {"type":"range","id":"floating_bottom","min":16,"max":160,"step":8,"unit":"px","label":"Floating widget bottom offset","default":80},
-    {"type":"range","id":"radius","min":0,"max":24,"step":2,"unit":"px","label":"Corner radius","default":12},
-    {"type":"range","id":"limit","min":1,"max":25,"step":1,"label":"Maximum videos","default":12}
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Watch & Shop"
+    },
+    {
+      "type": "text",
+      "id": "preset_handle",
+      "label": "ReelTap preset handle",
+      "info": "Optional saved preset from the ReelTap widget builder"
+    },
+    {
+      "type": "text",
+      "id": "playlist",
+      "label": "Collection label",
+      "info": "Used only when curated playlist is empty"
+    },
+    {
+      "type": "text",
+      "id": "playlist_handle",
+      "label": "Curated playlist handle"
+    },
+    {
+      "type": "checkbox",
+      "id": "in_stock_only",
+      "label": "Only videos with available products",
+      "default": false
+    },
+    {
+      "type": "checkbox",
+      "id": "current_product_only",
+      "label": "Only videos tagged to current product",
+      "default": false
+    },
+    {
+      "type": "select",
+      "id": "layout",
+      "label": "Layout",
+      "default": "carousel",
+      "options": [
+        {
+          "value": "carousel",
+          "label": "Carousel"
+        },
+        {
+          "value": "gallery",
+          "label": "Gallery"
+        },
+        {
+          "value": "feed",
+          "label": "Watch & Shop page"
+        },
+        {
+          "value": "stories",
+          "label": "Stories"
+        },
+        {
+          "value": "floating",
+          "label": "Floating video"
+        },
+        {
+          "value": "banner",
+          "label": "Video banner"
+        },
+        {
+          "value": "reviews",
+          "label": "Video reviews"
+        },
+        {
+          "value": "look",
+          "label": "Shop the look"
+        },
+        {
+          "value": "sticky",
+          "label": "Sticky video"
+        },
+        {
+          "value": "hero",
+          "label": "Video hero"
+        }
+      ]
+    },
+    {
+      "type": "select",
+      "id": "mobile_cards",
+      "label": "Mobile cards",
+      "default": "2.25",
+      "options": [
+        {
+          "value": "1.25",
+          "label": "1.25"
+        },
+        {
+          "value": "2",
+          "label": "2"
+        },
+        {
+          "value": "2.25",
+          "label": "2.25"
+        },
+        {
+          "value": "3.25",
+          "label": "3.25"
+        },
+        {
+          "value": "4",
+          "label": "4"
+        }
+      ]
+    },
+    {
+      "type": "select",
+      "id": "desktop_cards",
+      "label": "Desktop cards",
+      "default": "5.25",
+      "options": [
+        {
+          "value": "3.25",
+          "label": "3.25"
+        },
+        {
+          "value": "4",
+          "label": "4"
+        },
+        {
+          "value": "5.25",
+          "label": "5.25"
+        },
+        {
+          "value": "6",
+          "label": "6"
+        },
+        {
+          "value": "8",
+          "label": "8"
+        }
+      ]
+    },
+    {
+      "type": "checkbox",
+      "id": "shop_look",
+      "label": "Enable add selected items",
+      "default": true
+    },
+    {
+      "type": "range",
+      "id": "floating_bottom",
+      "min": 16,
+      "max": 160,
+      "step": 8,
+      "unit": "px",
+      "label": "Floating widget bottom offset",
+      "default": 80
+    },
+    {
+      "type": "range",
+      "id": "radius",
+      "min": 0,
+      "max": 24,
+      "step": 2,
+      "unit": "px",
+      "label": "Corner radius",
+      "default": 12
+    },
+    {
+      "type": "range",
+      "id": "limit",
+      "min": 1,
+      "max": 25,
+      "step": 1,
+      "label": "Maximum videos",
+      "default": 12
+    }
   ]
 }
 {% endschema %}

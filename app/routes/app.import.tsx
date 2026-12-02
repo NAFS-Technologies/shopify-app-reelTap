@@ -1,9 +1,11 @@
+import {reserveUsage} from "../reeltap/quota.server";
 import {requireActivePlan} from "../reeltap/pricing.server";
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
 import { listFiles, importSocial, importFile } from "../reeltap/shopify-content.server";
+import MediaPicker from "../reeltap/MediaPicker";
 import UploadVideo from "../reeltap/UploadVideo";
 import { uniqueLinks } from "../reeltap/social.mjs";
 export async function loader({request}:LoaderFunctionArgs){
@@ -19,13 +21,14 @@ export async function action({request}:ActionFunctionArgs){
       case "social":{
         if(value("rights")!=="true")throw new Error("Confirm that you have permission to display the videos.");
         let added=0,skipped=0;const errors:string[]=[];
-        for(const link of uniqueLinks(value("links"))){
+        const links=uniqueLinks(value("links"));await reserveUsage(admin,session.shop,"imports",links.length);
+        for(const link of links){
           try{if(await importSocial(admin,link))added++;else skipped++;}
           catch(error){errors.push(error instanceof Error?error.message:"Import failed.");}
         }
         return {message:added+" imported, "+skipped+" already in library"+(errors.length?", "+errors.length+" failed. "+errors.join(" | "):"."),error:errors.length>0};
       }
-      case "file": return {message:await importFile(admin,value("file"),value("title"))?"Video imported as draft.":"Video already exists.",error:false};
+      case "file": await reserveUsage(admin,session.shop,"imports"); return {message:await importFile(admin,value("file"),value("title"))?"Video imported as draft.":"Video already exists.",error:false};
       default:throw new Error("Unknown action.");
     }
   }catch(error){return {message:error instanceof Error?error.message:"Request failed.",error:true};}
@@ -34,7 +37,7 @@ export async function action({request}:ActionFunctionArgs){
 export default function ImportVideos(){
   const {files}=useLoaderData<typeof loader>();
   const social=useFetcher<typeof action>(),native=useFetcher<typeof action>();
-  const [links,setLinks]=useState(""),[file,setFile]=useState(""),[title,setTitle]=useState(""),[rights,setRights]=useState(false);
+  const [links,setLinks]=useState(""),[file,setFile]=useState(""),[title,setTitle]=useState(""),[rights,setRights]=useState(false),[browse,setBrowse]=useState(false),[selectedTitle,setSelectedTitle]=useState("");
   return <s-page heading="Add videos">
     <s-link slot="breadcrumb-actions" href="/app/videos">Video library</s-link>
     <UploadVideo/>
@@ -49,7 +52,8 @@ export default function ImportVideos(){
     <s-section heading="Shopify Files">
       <s-paragraph>Upload original videos in Shopify Content → Files, then select a ready video below.</s-paragraph>
       <s-stack direction="block" gap="base">
-        <s-select label="Video" value={file} onChange={e=>setFile(e.currentTarget.value)}><s-option value="">Select a video</s-option>{files.map(f=><s-option key={f.id} value={f.id}>{f.alt||"Video "+f.id.split("/").pop()}</s-option>)}</s-select>
+        <s-button onClick={()=>setBrowse(!browse)}>{browse?"Close file browser":"Browse all Shopify videos"}</s-button>{browse&&<MediaPicker kind="video" onSelect={item=>{setFile(item.id);setSelectedTitle(item.title);setBrowse(false);}}/>}
+        <s-select label="Video" value={file} onChange={e=>setFile(e.currentTarget.value)}><s-option value="">Select a video</s-option>{file&&!files.some(f=>f.id===file)&&<s-option value={file}>{selectedTitle||"Selected video"}</s-option>}{files.map(f=><s-option key={f.id} value={f.id}>{f.alt||"Video "+f.id.split("/").pop()}</s-option>)}</s-select>
         <s-text-field label="Title (optional)" value={title} onInput={e=>setTitle(e.currentTarget.value)}/>
         <s-button disabled={!file||native.state!=="idle"} onClick={()=>native.submit({intent:"file",file,title},{method:"POST"})}>Import Shopify video</s-button>
         {native.data&&<s-banner tone={native.data.error?"critical":"success"}>{native.data.message}</s-banner>}

@@ -25,4 +25,25 @@
 - [ ] Verify privacy/data-request handling, protected customer data access, rights to content and music, app listing and Shopify review requirements.
 - [ ] Configure secure persistent hosting, backups, secret rotation, cron, monitoring and recovery.
 
-The Aura release candidate passed the local unit and Chromium fixture tests and all six SQLite migrations. Shopify accepted the app configuration schema. Store installation, real Liquid rendering, provider authorization and production-store acceptance require separate verification. Run `npm run preflight` with the target runtime environment before deploying.
+The initial Aura deployment passed the local unit and Chromium fixture tests, Shopify app configuration validation, and the original six SQLite migrations. The installed app and Watch & Shop playlist were verified on Aura. Run the updated checks and `npm run preflight` for subsequent releases.
+
+## Product experience regression gates
+
+- [ ] Verify global search, filters and cursor navigation against large libraries; bulk partial failures and Shopify API throttling.
+- [ ] Verify preset metaobjects, merchant theme settings fallback, responsive previews, color contrast, all layouts, consent-gated covers and translations in Shopify.
+- [ ] Test native preview, timeline, captions, hotspot drag/keyboard placement and actual video aspect ratios.
+- [ ] Validate social history cursors, expired thumbnails, duplicate behavior and provider permission errors.
+- [ ] Test scheduler campaign timing, expiry, retries, cancellation and UGC intake abuse prevention/moderation.
+- [ ] Test in-player bag removal, real themes, consent withdrawal, CTA experiment assignment, product attribution and formula-safe CSV.
+- [ ] Repeat dependency-backed CI, Shopify CLI validation, live store and device accessibility testing before production.
+
+## Advanced commerce verification
+
+- Latest advanced release: 27 distinct focused logic/source checks passed across the isolated JavaScript harness and Node's UGC validation tests; the staged URL test was run in Node because the isolated harness lacks URL. This is not an npm full-suite run or a dependency-backed build. Shopify configuration and API use were reviewed against relevant official docs.
+- 15/15 SQLite migration statements/files applied sequentially to an in-memory SQLite database after matching each Git blob hash; integrity_check returned ok, 16 application tables and the new required columns verified.
+- [ ] Run the updated storefront smoke tests and verify new cross-page playback, mini-player focus/scroll restoration, cancellation of pending page loads, cart drawer integration and theme rendering on real stores.
+- [ ] Verify public upload limits and moderation, CDN disclosure, revocation, orphan cleanup, rights handling and provider-side upload constraints.
+- [ ] Verify AI provider models, request size limits, quota races, failed requests, and approved processing/data handling.
+- [ ] Verify actual refund payloads, paid-order attribution, same-tab consent-gated checkout signals and experiment session measurements.
+- [ ] Validate social oEmbed endpoints, new metaobject definitions, product-index backfill and store-specific API throttling.
+- [ ] Full dependency-backed build, Shopify CLI validation, security/accessibility audit, real devices and store acceptance remain required before deployment.
