@@ -1,3 +1,4 @@
+import {weeklyReport} from "../reeltap/weekly.server";
 import {advanceIndex} from "../reeltap/index-maintenance.server";
 import {runMaintenance,operation} from "../reeltap/maintenance.server";
 import {reserveUsage} from "../reeltap/quota.server";
@@ -25,7 +26,7 @@ export async function action({request}:ActionFunctionArgs){
   const installed=await db.session.findMany({where:{isOnline:false,shop:shop||{gt:after}},select:{shop:true},distinct:["shop"],orderBy:{shop:"asc"},take:3});
   const results=[];
   for(const {shop:domain} of installed){
-    try{const {admin}=await unauthenticated.admin(domain);const campaigns=await runCampaigns(admin,domain);await operation(domain,"campaigns",campaigns.failed?"attention":"ok",campaigns.done);await runMaintenance(admin,domain);await advanceIndex(admin,domain);}catch{await operation(domain,"maintenance","attention").catch(()=>{}); }
+    try{const {admin}=await unauthenticated.admin(domain);const campaigns=await runCampaigns(admin,domain);await operation(domain,"campaigns",campaigns.failed?"attention":"ok",campaigns.done);await runMaintenance(admin,domain);await advanceIndex(admin,domain);await weeklyReport(domain);}catch{await operation(domain,"maintenance","attention").catch(()=>{}); }
     await db.reelSyncState.upsert({where:{shop:domain},create:{shop:domain},update:{}});
     const lock=await db.reelSyncState.updateMany({where:{shop:domain,nextRun:{lte:now},OR:[{lockedUntil:null},{lockedUntil:{lt:now}}]},data:{lockedUntil:new Date(Date.now()+15*60000),status:"running"}});
     if(!lock.count)continue;
