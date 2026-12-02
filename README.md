@@ -1,12 +1,31 @@
 # ReelTap — Watch. Tap. Shop.
 
-Shopify-native shoppable videos using Shopify Files and official social embeds. See [setup and release gates](docs/REELTAP_SETUP.md).
+A Shopify-native shoppable video app. Video assets live in Shopify Files or play through official Instagram and TikTok embeds; no dedicated media server, external video storage, PostgreSQL, or Redis is required.
+
+## Development
+
+Use Node 22.12+, npm, and Shopify CLI.
 
 ```sh
 npm install
 npm run setup
 npm test
+npm run typecheck
+npm run lint
+npm run build
 npm run dev
 ```
 
-The current implementation is a development foundation, not a deployed or App Store approved release.
+Link a development app and store with Shopify CLI before installing. See [configuration, deployment and release gates](docs/REELTAP_SETUP.md) and [.env.example](.env.example). See [release QA](docs/RELEASE_QA.md) for the verification matrix.
+
+## Feature overview
+
+- Shopify Files selection and staged browser-to-Shopify uploads.
+- Manual Instagram/TikTok URL imports without social login; optional authorized discovery/sync.
+- Curated and smart playlists, product tagging, native video captions and timed product hotspots.
+- Carousel, grid, stories, floating, banner and Watch & Shop feed layouts.
+- Variant selection, quick view, multi-item cart, share links, keyboard/touch navigation.
+- Consent-aware pixel tracking, direct tagged paid-order attribution and analytics dashboard.
+- Shopify-hosted pricing page and Partner subscription status integration.
+
+This branch is a release candidate implementation, not an installed, audited, or App Store-approved application. Provider credentials, pricing configuration, dependency-backed checks and development-store acceptance remain release gates.

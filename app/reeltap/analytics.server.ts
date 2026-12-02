@@ -93,10 +93,11 @@ export async function report(shop:string,days:number){
     db.reelSale.groupBy({by:["widget","currency"],where:{shop,createdAt:{gte:since}},_sum:{amountMicros:true,quantity:true}})
   ]);
   const counts=Object.fromEntries(events.map(e=>[e.kind,e._sum.amount||0]));
-  const summarize=(rows:{video?:string;widget?:string;kind:string;_sum:{amount:number|null}}[],key:"video"|"widget")=>{
+  const summarize=(rows:{video?:string;widget?:string;kind:string;_sum:{amount:number|null}}[],key:"video"|"widget",saleIds:string[])=>{
     const map=new Map<string,Record<string,number>>();
     for(const row of rows){const id=row[key]||"", item=map.get(id)||{};item[row.kind]=row._sum.amount||0;map.set(id,item);}
+    for(const id of saleIds)if(!map.has(id))map.set(id,{});
     return [...map.entries()].map(([id,metrics])=>({id,metrics})).sort((a,b)=>(b.metrics.add_to_cart||0)-(a.metrics.add_to_cart||0)||(b.metrics.open||0)-(a.metrics.open||0)).slice(0,50);
   };
-  return {counts,orders:orders.length,sales:sales.map(s=>({currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0})),videos:summarize(byVideo,"video"),widgets:summarize(byWidget,"widget"),videoSales:videoSales.map(s=>({id:s.video,currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0})),widgetSales:widgetSales.map(s=>({id:s.widget,currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0}))};
+  return {counts,orders:orders.length,sales:sales.map(s=>({currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0})),videos:summarize(byVideo,"video",videoSales.map(s=>s.video)),widgets:summarize(byWidget,"widget",widgetSales.map(s=>s.widget)),videoSales:videoSales.map(s=>({id:s.video,currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0})),widgetSales:widgetSales.map(s=>({id:s.widget,currency:s.currency,amount:Number(s._sum.amountMicros||0n)/1000000,quantity:s._sum.quantity||0}))};
 }
