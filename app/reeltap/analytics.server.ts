@@ -7,14 +7,14 @@ const digest=(value:string)=>createHmac("sha256",process.env.SHOPIFY_API_SECRET|
 export const orderHash=(shop:string,id:string)=>digest(shop+":order:"+id.replace(/^gid:\/\/shopify\/Order\//,""));
 export async function pixelStatus(admin:Admin,shop:string){
   const data=await gql<{webPixel:{id:string}|null}>(admin,"query ReelTapPixel{webPixel{id}}").catch(()=>null);
-  return {enabled:Boolean(data?.webPixel),configured:Boolean(await db.reelPixel.findUnique({where:{shop}})),available:data!==null};
+  return {enabled:Boolean(data?.webPixel),configured:Boolean(await db.reelPixel.findUnique({where:{shop}})),available:true};
 }
 export async function enablePixel(admin:Admin,shop:string){
   const url=new URL("/api/reeltap-events",process.env.SHOPIFY_APP_URL||"");
   if(url.protocol!=="https:")throw new Error("Analytics requires an HTTPS app URL.");
   const key=randomBytes(32).toString("hex");
   const settings=JSON.stringify({endpoint:url.toString(),shop,key});
-  const existing=await gql<{webPixel:{id:string}|null}>(admin,"query ReelTapPixel{webPixel{id}}");
+  const existing=await gql<{webPixel:{id:string}|null}>(admin,"query ReelTapPixel{webPixel{id}}").catch(()=>({webPixel:null}));
   const data=existing.webPixel
     ?await gql<{webPixelUpdate:{webPixel:{id:string}|null;userErrors:{message:string}[]}}>(admin,"mutation UpdatePixel($id:ID!,$pixel:WebPixelInput!){webPixelUpdate(id:$id,webPixel:$pixel){webPixel{id} userErrors{message}}}",{id:existing.webPixel.id,pixel:{settings}}).then(r=>r.webPixelUpdate)
     :await gql<{webPixelCreate:{webPixel:{id:string}|null;userErrors:{message:string}[]}}>(admin,"mutation CreatePixel($pixel:WebPixelInput!){webPixelCreate(webPixel:$pixel){webPixel{id} userErrors{message}}}",{pixel:{settings}}).then(r=>r.webPixelCreate);
@@ -54,6 +54,7 @@ export async function recordPaid(shop:string,payload:OrderPayload){
   await db.$transaction(async tx=>{
     const order=await tx.reelOrder.upsert({where:{id:hash},create:{id:hash,shop},update:{}});
     if(order.cancelled)return;
+    if(await tx.reelSale.count({where:{orderId:hash}}))return;
     await tx.reelSale.deleteMany({where:{orderId:hash}});
     await tx.reelSale.createMany({data:lines.map(line=>({...line,shop,orderId:hash}))});
   });

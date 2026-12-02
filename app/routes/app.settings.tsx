@@ -4,8 +4,8 @@ import {authenticate} from "../shopify.server";
 import {gql} from "../reeltap/shopify-content.server";
 export async function loader({request}:LoaderFunctionArgs){
   const {admin}=await authenticate.admin(request);
-  const data=await gql<{shop:{myshopifyDomain:string};currentAppInstallation:{app:{handle:string}}}>(admin,"query ReelTapSettings{shop{myshopifyDomain} currentAppInstallation{app{handle}}}");
-  const store=data.shop.myshopifyDomain.replace(/\.myshopify\.com$/,""),handle=data.currentAppInstallation.app.handle;
+  const data=await gql<{shop:{myshopifyDomain:string};currentAppInstallation:{app:{id:string}}}>(admin,"query ReelTapSettings{shop{myshopifyDomain} currentAppInstallation{app{id}}}");
+  const store=data.shop.myshopifyDomain.replace(/\.myshopify\.com$/,""),handle=process.env.REELTAP_APP_HANDLE||"";
   const enabled=process.env.REELTAP_PRICING_ENABLED==="true"&&Boolean(handle);
   return {pricing:enabled?"https://admin.shopify.com/store/"+encodeURIComponent(store)+"/charges/"+encodeURIComponent(handle)+"/pricing_plans":null};
 }

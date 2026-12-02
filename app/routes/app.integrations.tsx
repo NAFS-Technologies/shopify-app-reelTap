@@ -2,11 +2,13 @@ import { useState } from "react";
 import type { LoaderFunctionArgs, ActionFunctionArgs } from "react-router";
 import { useFetcher,useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
+import db from "../db.server";
 import { listSources,getField,instagramConfigured,saveSource,removeSource,syncInstagram } from "../reeltap/shopify-content.server";
 export async function loader({request}:LoaderFunctionArgs){
-  const {admin}=await authenticate.admin(request);
+  const {admin,session}=await authenticate.admin(request);
+  const sync=await db.reelSyncState.findUnique({where:{shop:session.shop}});
   const sources=await listSources(admin);
-  return {configured:instagramConfigured(),sources:sources.nodes.map(s=>getField(s,"username"))};
+  return {configured:instagramConfigured(),sync:sync?{status:sync.status,lastRun:sync.lastRun?.toISOString()||null,nextRun:sync.nextRun.toISOString()}:null,sources:sources.nodes.map(s=>getField(s,"username"))};
 }
 export async function action({request}:ActionFunctionArgs){
   const {admin}=await authenticate.admin(request);
@@ -22,9 +24,10 @@ export async function action({request}:ActionFunctionArgs){
   }catch(error){return {error:true,message:error instanceof Error?error.message:"Sync failed."};}
 }
 export default function Integrations(){
-  const {configured,sources}=useLoaderData<typeof loader>(), f=useFetcher<typeof action>(),[username,setUsername]=useState(""),[rights,setRights]=useState(false);
+  const {configured,sources,sync}=useLoaderData<typeof loader>(), f=useFetcher<typeof action>(),[username,setUsername]=useState(""),[rights,setRights]=useState(false);
   return <s-page heading="Integrations">
     <s-section heading="Instagram">
+      {sync&&<s-paragraph>Scheduled refresh: {sync.status}. Last run: {sync.lastRun?new Date(sync.lastRun).toLocaleString():"Not yet"}. Next eligible run: {new Date(sync.nextRun).toLocaleString()}.</s-paragraph>}
       <s-paragraph>Discover the latest 25 posts of an eligible public Business or Creator account using centrally authorized Meta Business Discovery. No merchant Instagram login is required.</s-paragraph>
       {!configured&&<s-banner tone="warning">Discovery is unavailable until ReelTap has configured and approved Meta credentials. Individual Reel links still work.</s-banner>}
       <s-stack direction="block" gap="base">

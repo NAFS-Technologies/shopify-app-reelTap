@@ -2,14 +2,15 @@ import { timingSafeEqual } from "node:crypto";
 import type { ActionFunctionArgs } from "react-router";
 import db from "../db.server";
 import { unauthenticated } from "../shopify.server";
-import { listSources,getField,syncInstagram,instagramConfigured } from "../reeltap/shopify-content.server";
+import { listSources,getField,syncInstagram,instagramConfigured,refreshSmartPlaylists } from "../reeltap/shopify-content.server";
+import {prune} from "../reeltap/analytics.server";
 const HOUR=3600000;
 export async function action({request}:ActionFunctionArgs){
   const secret=process.env.REELTAP_SYNC_SECRET||"";
   const supplied=request.headers.get("authorization")||"";
   const expected=Buffer.from("Bearer "+secret), actual=Buffer.from(supplied);
   if(secret.length<32||actual.length!==expected.length||!timingSafeEqual(actual,expected))return new Response("Unauthorized",{status:401});
-  if(!instagramConfigured())return Response.json({error:"Meta discovery unavailable"},{status:503});
+
   const now=new Date(),shop=new URL(request.url).searchParams.get("shop");
   if(shop&&!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop))return Response.json({error:"Invalid shop"},{status:400});
   // Scheduler pages through installed shops; bounded batch avoids a long-running request.
@@ -23,19 +24,20 @@ export async function action({request}:ActionFunctionArgs){
     try{
       const {admin}=await unauthenticated.admin(domain);
       const state=await db.reelSyncState.findUniqueOrThrow({where:{shop:domain}});
-      const page=await listSources(admin,state.cursor);
+      const page=instagramConfigured()?await listSources(admin,state.cursor):{nodes:[],pageInfo:{hasNextPage:false,endCursor:null}};
       let failed=0,added=0;
       for(const source of page.nodes){
         try{added+=(await syncInstagram(admin,getField(source,"username"))).added;}catch{failed++;}
       }
       const next=page.pageInfo.hasNextPage?page.pageInfo.endCursor:null;
+      const refreshed=next?0:await refreshSmartPlaylists(admin,domain);
       await db.reelSyncState.update({where:{shop:domain},data:{cursor:next,lastRun:now,lockedUntil:null,status:failed?"partial":"success",nextRun:new Date(Date.now()+(next?0:failed?HOUR:6*HOUR))}});
-      results.push({shop:domain,added,failed,more:Boolean(next)});
+      results.push({shop:domain,added,failed,refreshed,more:Boolean(next)});
     }catch{
       await db.reelSyncState.updateMany({where:{shop:domain},data:{lockedUntil:null,status:"failed",nextRun:new Date(Date.now()+HOUR)}});
       results.push({shop:domain,error:"Sync failed"});
     }
   }
-  await db.reelUpload.deleteMany({where:{expiresAt:{lt:now}}});
+  await prune();
   return Response.json({results,nextShop:!shop&&installed.length===10?installed[installed.length-1].shop:null});
 }

@@ -101,3 +101,22 @@ required = true
 [metaobjects.app.reeltap_playlist.fields.videos]
 name = "Ordered videos"
 type = "list.metaobject_reference<$app:reeltap_video>"
+
+[metaobjects.app.reeltap_video.fields.imported_at]
+name = "Imported at"
+type = "date_time"
+[metaobjects.app.reeltap_video.fields.timing]
+name = "Timed products"
+type = "json"
+[metaobjects.app.reeltap_video.fields.captions]
+name = "Caption cues"
+type = "json"
+[metaobjects.app.reeltap_video.fields.caption_source]
+name = "WebVTT source"
+type = "multi_line_text_field"
+[metaobjects.app.reeltap_playlist.fields.rule_kind]
+name = "Playlist type"
+type = "single_line_text_field"
+[metaobjects.app.reeltap_playlist.fields.rule_value]
+name = "Rule value"
+type = "single_line_text_field"
