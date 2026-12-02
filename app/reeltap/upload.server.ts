@@ -16,10 +16,10 @@ export async function beginUpload(admin:Admin,shop:string,name:string,mime:strin
   return {ticket,url:target.url,parameters:target.parameters};
 }
 export async function finishUpload(admin:Admin,shop:string,ticket:string,title:string){
-  const job=await db.reelUpload.findFirst({where:{id:ticket,shop}});
+  const job=await db.reelUpload.findFirst({where:{id:ticket,shop,kind:"video"}});
   if(!job||job.expiresAt<new Date())throw new Error("Upload session expired. Start again.");
   if(job.fileId)return {fileId:job.fileId};
-  const claim=await db.reelUpload.updateMany({where:{id:ticket,shop,state:"pending"},data:{state:"creating"}});
+  const claim=await db.reelUpload.updateMany({where:{id:ticket,shop,kind:"video",state:"pending"},data:{state:"creating"}});
   if(!claim.count)throw new Error("Upload already submitted. Check Shopify Files before retrying.");
   try{
     const r=await gql<{fileCreate:{files:FileNode[];userErrors:{message:string}[]}}>(admin,
@@ -32,7 +32,7 @@ export async function finishUpload(admin:Admin,shop:string,ticket:string,title:s
   }catch(error){await db.reelUpload.updateMany({where:{id:ticket,shop},data:{state:"failed"}});throw error;}
 }
 export async function checkUpload(admin:Admin,shop:string,ticket:string,title:string){
-  const job=await db.reelUpload.findFirst({where:{id:ticket,shop}});
+  const job=await db.reelUpload.findFirst({where:{id:ticket,shop,kind:"video"}});
   if(!job?.fileId||job.expiresAt<new Date())throw new Error("Upload not found. Check Shopify Files.");
   const r=await gql<{node:FileNode|null}>(admin,"query UploadStatus($id:ID!){node(id:$id){__typename ... on Video{id fileStatus}}}",{id:job.fileId});
   if(r.node?.__typename!=="Video"||r.node.fileStatus==="FAILED")throw new Error("Shopify could not process the video.");

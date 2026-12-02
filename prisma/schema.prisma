@@ -37,6 +37,7 @@ model ReelUpload {
   id String @id
   shop String
   resourceUrl String
+  kind String @default("video")
   state String @default("pending")
   fileId String?
   expiresAt DateTime

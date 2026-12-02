@@ -1,4 +1,5 @@
 import {requireActivePlan} from "../reeltap/pricing.server";
+import FrameStudio from "../reeltap/FrameStudio";
 import AiAssist from "../reeltap/AiAssist";
 import {aiAvailability} from "../reeltap/ai.server";
 import Timeline from "../reeltap/Timeline";
@@ -77,6 +78,7 @@ function VideoEditor({video,images,names,preview,ai}:{video:Video;images:Awaited
       </s-section>
       <s-stack direction="inline" gap="base"><s-button onClick={pick} disabled={busy}>Choose products</s-button><s-text>{products.length} tagged</s-text>{products.length>0&&<s-button onClick={()=>{setProducts([]);setTiming([]);}} disabled={busy}>Clear</s-button>}</s-stack>
       </s-stack></div><div><s-stack gap="base">
+      {video.platform==="shopify"&&<FrameStudio handle={video.handle} vision={ai.vision} products={products} onCover={setThumbnail} onProduct={p=>{setProducts([...products,p.id]);setProductLabels({...productLabels,[p.id]:p.title});}}/>}
       {video.platform==="shopify"&&<AiAssist handle={video.handle} available={ai} products={products} onAdd={p=>{setProducts([...products,p.id]);setProductLabels({...productLabels,[p.id]:p.title});}} onTranscript={setTranscript} onCaptions={setCaptions}/>}
       {video.platform==="shopify"&&<s-section heading="Timed products and captions">
         <Timeline src={preview.url} cover={preview.cover} cues={timing} products={products} labels={productLabels} onChange={setTiming} captions={captions}/>
