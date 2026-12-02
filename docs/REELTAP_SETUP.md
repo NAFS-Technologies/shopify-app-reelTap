@@ -4,16 +4,22 @@
 
 Shopify app-owned metaobjects store video metadata, publishing state, products, playlists, timestamps and captions. Shopify Files/CDN stores and delivers native videos. Public social URLs play through official provider embeds. No media proxy, scraping, PostgreSQL, Redis or external video storage.
 
-The included Prisma SQLite database stores installation sessions, temporary upload tickets, sync scheduling, encrypted TikTok authorization, pixel credentials and minimal analytics/attribution records. Use a persistent encrypted volume covering the Prisma database, one application instance, regular consistent SQLite backups and restricted file permissions. DATABASE_URL defaults to file:dev.sqlite locally; the Docker image defaults to file:/data/reeltap.sqlite. Mount a persistent volume at /data (owned by the node user). The container includes the build dependencies required by Vite, runs migrations before startup, and exposes /healthz. No npm lockfile exists yet; generate and commit one after a successful online install. Do not deploy on an ephemeral filesystem. Moving to a distributed database is a future scaling decision, not a launch dependency.
+The included Prisma SQLite database stores installation sessions, temporary upload tickets, sync scheduling, encrypted TikTok authorization, pixel credentials and minimal analytics/attribution records. Use one application instance with a persistent encrypted volume, regular consistent SQLite backups and restricted file permissions. `DATABASE_URL` defaults to `file:dev.sqlite` locally and `file:/data/reeltap.sqlite` in Docker. Mount the volume at `/data` and give the node user ownership of its database directory. The Docker build uses the committed npm lockfile. The container runs migrations before startup and exposes `/healthz`.
 
 ## Shopify development and deployment
 
-1. Use Node 22.12+ and install Shopify CLI. Run npm install, npm run setup, npm test, npm run typecheck, npm run lint and npm run build.
-2. Link the app with Shopify CLI (npm run config:link). The committed client_id is deliberately empty. Configure HTTPS app URL and authorized redirect URLs in Shopify's app settings. Copy .env.example to your private environment and populate secrets via the hosting provider, never Git.
+1. Use Node 22.12+ and install Shopify CLI. Run `npm ci`, `npm run setup`, `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`.
+2. `shopify.app.toml` targets the dedicated Aura by Athina app. Use a separate app configuration for another store or for development. Set `SHOPIFY_APP_DISTRIBUTION=single-merchant` for a custom-distribution runtime. Populate the remaining environment variables from `.env.example` in the hosting provider's private environment.
 3. Request scopes from shopify.app.toml: products, Files, web pixels, customer events and orders. App-owned metaobjects no longer require additional scopes with Admin API 2026-04 or newer. Confirm current API permissions and any protected customer data approval before enabling attribution.
 4. Use npm run dev with a development store; deploy the app configuration and extensions using npm run deploy after linking. Deploy the separately hosted React Router runtime, running Prisma migrations before starting the process. Verify that app-owned definitions resolve in Liquid, and both the theme and pixel extensions install.
 5. Upload a licensed video directly through ReelTap or select a Shopify File. Tag products, add captions/hotspots if desired, and publish. Add a Watch & Shop theme app block in the theme editor; select layout, playlist handle and display options. For a dedicated Watch & Shop page, create a Shopify page/template and place the feed block there. Link it in navigation if wanted.
 6. Under Analytics, enable the pixel after the extension is deployed; verify the Shopify privacy/consent configuration and signed order webhooks before using reporting.
+
+## Aura by Athina hosting
+
+The runtime is provisioned on the NAFS Hostinger server at `https://reeltap.stores.nafs.tech`. LiteSpeed proxies to the app on loopback port `3531`. The Compose project lives in `/srv/nafs-reeltap`. Keep runtime settings and encryption keys in `/etc/nafs-reeltap` with root-only permissions. The `nafs-reeltap` systemd service starts after `nafs-reeltap-storage` mounts the LUKS volume. Check `/healthz` after deployment.
+
+The `nafs-reeltap-sync.timer` runs synchronization and retention every 15 minutes. The `nafs-reeltap-backup.timer` uses the SQLite backup API, checks the snapshot, encrypts it and keeps 14 days of backups under `/var/backups/nafs-reeltap`. Preserve the backup key separately from exported backups. Stop or restart the app with `systemctl stop nafs-reeltap` or `systemctl restart nafs-reeltap`.
 
 ## Instagram
 

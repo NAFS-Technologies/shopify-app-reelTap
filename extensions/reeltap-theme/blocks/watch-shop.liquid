@@ -110,7 +110,7 @@
       <div data-rt-status class="rt-status" role="status" aria-live="polite"></div>
     </dialog>
   {% elsif request.design_mode %}
-    <p>Add and publish videos in ReelTap to preview this widget.</p>
+    <p>{{ 'reeltap.empty_preview' | t }}</p>
   {% else %}
     <style>.rt-widget[data-rt-widget="{{ block.id | escape }}"]{display:none}</style>
   {% endif %}

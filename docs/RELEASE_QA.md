@@ -25,4 +25,4 @@
 - [ ] Verify privacy/data-request handling, protected customer data access, rights to content and music, app listing and Shopify review requirements.
 - [ ] Configure secure persistent hosting, backups, secret rotation, cron, monitoring and recovery.
 
-The current environment cannot resolve github.com or registry.npmjs.org, and GitHub reports zero CI runs. PR #1 is ready for review to trigger CI; merge still requires successful build and review. No CI or production-store pass is claimed until actual results are recorded. Pricing, provider approvals and deployment are external release dependencies. Run npm run preflight to identify missing production configuration.
+The Aura release candidate passed the local unit and Chromium fixture tests and all six SQLite migrations. Shopify accepted the app configuration schema. Store installation, real Liquid rendering, provider authorization and production-store acceptance require separate verification. Run `npm run preflight` with the target runtime environment before deploying.

@@ -9,7 +9,12 @@ export async function action({request}:ActionFunctionArgs){
     if(Number(request.headers.get("content-length")||0)>4096)return new Response(null,{status:413,headers});
     const reader=request.body?.getReader();if(!reader)return new Response(null,{status:400,headers});
     const decoder=new TextDecoder();let size=0,body="";
-    while(true){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>4096){await reader.cancel();return new Response(null,{status:413,headers});}body+=decoder.decode(part.value,{stream:true});}body+=decoder.decode();
+    for(let part=await reader.read();!part.done;part=await reader.read()){
+      size+=part.value.byteLength;
+      if(size>4096){await reader.cancel();return new Response(null,{status:413,headers});}
+      body+=decoder.decode(part.value,{stream:true});
+    }
+    body+=decoder.decode();
     const input=JSON.parse(body);
     const status=await ingest(String(input.shop||""),String(input.key||""),input.event);
     return new Response(null,{status,headers});
