@@ -64,7 +64,7 @@
       try{Promise.resolve(window.Shopify?.analytics?.publish("reeltap:interaction",{kind,video,widget,amount:1,experimentId:"exp:"+experiment.id})).catch(()=>{});}catch{}
     }
     assignExperiment();
-    const consentExperiment=()=>{if(permission("attribution")){assignExperiment();return;}if(experiment){experiment=null;widget=baseWidget;exposed=false;converted=false;try{sessionStorage.removeItem(experimentKey);}catch{}root.querySelectorAll("[data-rt-card-cta]").forEach(el=>{el.textContent=t("shop_now","Shop now");});}};
+    const consentExperiment=()=>{if(!permission("attribution"))try{sessionStorage.removeItem("reeltap:assist:v1");}catch{}if(permission("attribution")){assignExperiment();return;}if(experiment){experiment=null;widget=baseWidget;exposed=false;converted=false;try{sessionStorage.removeItem(experimentKey);}catch{}root.querySelectorAll("[data-rt-card-cta]").forEach(el=>{el.textContent=t("shop_now","Shop now");});}};
     document.addEventListener("visitorConsentCollected",consentExperiment);
     root.addEventListener("reeltap:dispose",()=>document.removeEventListener("visitorConsentCollected",consentExperiment),{once:true});
 
@@ -118,7 +118,13 @@
       }
     }
     root.addEventListener("click", event => {
-      if(event.target.closest("[data-rt-product-link]"))emit("product_click");
+      if(event.target.closest("[data-rt-product-link]")){
+        emit("product_click");
+        if(root.dataset.rtAssisted==="true"&&tracking&&permission("attribution")&&widget){
+          const product=event.target.closest("[data-rt-product]")?.dataset.rtProduct,video=slides[index]?.dataset.rtVideo;
+          if(product&&video)try{sessionStorage.setItem("reeltap:assist:v1",JSON.stringify({product,video,widget,at:Date.now()}));}catch{}
+        }
+      }
       const target = event.target.closest("button");
       if (!target) return;
       if (target.hasAttribute("data-rt-open")) {
