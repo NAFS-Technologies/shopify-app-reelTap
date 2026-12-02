@@ -1,3 +1,4 @@
+import {advanceIndex} from "../reeltap/index-maintenance.server";
 import {runMaintenance,operation} from "../reeltap/maintenance.server";
 import {reserveUsage} from "../reeltap/quota.server";
 import {requireActivePlan} from "../reeltap/pricing.server";
@@ -5,7 +6,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { ActionFunctionArgs } from "react-router";
 import db from "../db.server";
 import { unauthenticated } from "../shopify.server";
-import { listSources,getField,syncInstagram,instagramConfigured,refreshSmartPlaylists,runProductIndexBatch } from "../reeltap/shopify-content.server";
+import { listSources,getField,syncInstagram,instagramConfigured,refreshSmartPlaylists } from "../reeltap/shopify-content.server";
 import {syncTikTok,tiktokConfigured} from "../reeltap/tiktok.server";
 import {runCampaigns} from "../reeltap/campaign.server";
 import {runSocialHealthBatch} from "../reeltap/social-health.server";
@@ -24,7 +25,7 @@ export async function action({request}:ActionFunctionArgs){
   const installed=await db.session.findMany({where:{isOnline:false,shop:shop||{gt:after}},select:{shop:true},distinct:["shop"],orderBy:{shop:"asc"},take:3});
   const results=[];
   for(const {shop:domain} of installed){
-    try{const {admin}=await unauthenticated.admin(domain);const campaigns=await runCampaigns(admin,domain);await operation(domain,"campaigns",campaigns.failed?"attention":"ok",campaigns.done);await runMaintenance(admin,domain);}catch{await operation(domain,"maintenance","attention").catch(()=>{}); }
+    try{const {admin}=await unauthenticated.admin(domain);const campaigns=await runCampaigns(admin,domain);await operation(domain,"campaigns",campaigns.failed?"attention":"ok",campaigns.done);await runMaintenance(admin,domain);await advanceIndex(admin,domain);}catch{await operation(domain,"maintenance","attention").catch(()=>{}); }
     await db.reelSyncState.upsert({where:{shop:domain},create:{shop:domain},update:{}});
     const lock=await db.reelSyncState.updateMany({where:{shop:domain,nextRun:{lte:now},OR:[{lockedUntil:null},{lockedUntil:{lt:now}}]},data:{lockedUntil:new Date(Date.now()+15*60000),status:"running"}});
     if(!lock.count)continue;
@@ -32,7 +33,6 @@ export async function action({request}:ActionFunctionArgs){
       const {admin}=await unauthenticated.admin(domain);
       await requireActivePlan(admin,domain);
       const state=await db.reelSyncState.findUniqueOrThrow({where:{shop:domain}});
-      try{const index=await runProductIndexBatch(admin,state.indexCursor);await db.reelSyncState.updateMany({where:{shop:domain},data:{indexCursor:index.cursor}});}catch{/* Retry from the saved index cursor. */}
       try{const health=await runSocialHealthBatch(admin,state.healthCursor);await db.reelSyncState.updateMany({where:{shop:domain},data:{healthCursor:health.cursor}});}catch{/* Resume from the saved cursor; do not interrupt import sync. */}
       const page=instagramConfigured()?await listSources(admin,state.cursor,5):{nodes:[],pageInfo:{hasNextPage:false,endCursor:null}};
       let failed=0,added=0;
