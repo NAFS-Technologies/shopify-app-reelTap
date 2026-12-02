@@ -1,6 +1,9 @@
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { Outlet, useLoaderData, useRouteError } from "react-router";
+import { Outlet, useLoaderData, useRouteError, useNavigation } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
+import {useEffect} from "react";
+import {useAppBridge} from "@shopify/app-bridge-react";
+import "../reeltap/admin.css";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 
 import { authenticate } from "../shopify.server";
@@ -15,6 +18,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return { apiKey: process.env.SHOPIFY_API_KEY || "", enforced, pricing };
 };
 
+function AdminContent(){const navigation=useNavigation(),shopify=useAppBridge();useEffect(()=>{shopify.loading(navigation.state!=="idle");return()=>shopify.loading(false);},[navigation.state,shopify]);return <div className="rt-admin"><Outlet/></div>;}
 export default function App() {
   const { apiKey,enforced,pricing } = useLoaderData<typeof loader>();
 
@@ -32,7 +36,7 @@ export default function App() {
         <s-link href="/app/settings">Settings</s-link>
       </s-app-nav>
       {enforced&&pricing?.status!=="active"&&<s-banner tone={pricing?.status==="none"?"warning":"critical"}>{pricing?.status==="none"?"Choose a ReelTap plan to add and publish videos or run new imports.":"Subscription verification is unavailable. New paid operations are paused; existing storefront content is unchanged."} <s-link href="/app/settings">Plan and billing</s-link></s-banner>}
-      <Outlet />
+      <AdminContent />
     </AppProvider>
   );
 }
