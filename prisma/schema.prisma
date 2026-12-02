@@ -52,3 +52,41 @@ model ReelSyncState {
   lockedUntil DateTime?
   status String @default("pending")
 }
+
+model ReelPixel {
+  shop String @id
+  keyHash String
+}
+model ReelEvent {
+  id String @id
+  shop String
+  video String
+  widget String
+  kind String
+  amount Int
+  createdAt DateTime @default(now())
+  @@index([shop,createdAt])
+  @@index([createdAt])
+}
+model ReelOrder {
+  id String @id
+  shop String
+  cancelled Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@index([shop])
+  @@index([createdAt])
+}
+model ReelSale {
+  id Int @id @default(autoincrement())
+  shop String
+  orderId String
+  video String
+  widget String
+  currency String
+  amountMicros BigInt
+  quantity Int
+  createdAt DateTime @default(now())
+  @@index([shop,createdAt])
+  @@index([orderId])
+  @@index([createdAt])
+}

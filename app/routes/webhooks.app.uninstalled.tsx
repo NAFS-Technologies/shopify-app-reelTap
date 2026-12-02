@@ -1,8 +1,8 @@
-import type { ActionFunctionArgs } from "react-router";
-import { authenticate } from "../shopify.server";
-import db from "../db.server";
+import type {ActionFunctionArgs} from "react-router";
+import {authenticate} from "../shopify.server";
+import {removeShopData} from "../reeltap/analytics.server";
 export async function action({request}:ActionFunctionArgs){
   const {shop}=await authenticate.webhook(request);
-  await db.session.deleteMany({where:{shop}});
-  return new Response();
+  await removeShopData(shop);
+  return new Response(null,{status:200});
 }

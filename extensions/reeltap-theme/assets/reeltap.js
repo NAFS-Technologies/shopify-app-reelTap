@@ -13,18 +13,36 @@
     const status = dialog.querySelector("[data-rt-status]");
     const prev = dialog.querySelector("[data-rt-prev]");
     const next = dialog.querySelector("[data-rt-next]");
-    let index = 0, trigger = null, touch = null, originalOverflow = "";
-    const clear = () => { content.querySelectorAll("video").forEach(v => v.pause()); content.replaceChildren(); };
+    let index = 0, trigger = null, touch = null, originalOverflow = "", flushWatch = () => {};
+    const widget = root.dataset.rtWidget;
+    const emit = (kind,video=slides[index]?.dataset.rtVideo,amount=1) => {
+      try { if(widget&&video)window.Shopify?.analytics?.publish("reeltap:interaction",{kind,video,widget,amount}); } catch { /* non-blocking */ }
+    };
+    if("IntersectionObserver" in window){
+      const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){emit("impression",entry.target.dataset.rtVideo);observer.unobserve(entry.target);}}},{threshold:.5});
+      root.querySelectorAll("[data-rt-open]").forEach(card=>observer.observe(card));
+      root.addEventListener("reeltap:dispose",()=>observer.disconnect(),{once:true});
+    }
+    const clear = () => { flushWatch(); flushWatch=()=>{}; content.querySelectorAll("video").forEach(v => v.pause()); content.replaceChildren(); };
     function show(i) {
       if (i < 0 || i >= slides.length) return;
-      index = i; clear(); status.textContent = "";
+      clear(); index = i; status.textContent = ""; emit("open");
       content.append(slides[i].content.cloneNode(true));
       dialog.querySelector("[data-rt-position]").textContent = (i + 1) + " / " + slides.length;
       prev.disabled = i === 0; next.disabled = i === slides.length - 1;
       const video = content.querySelector("video");
-      if (video && !reduced()) { video.muted = true; video.playsInline = true; video.play().catch(() => {}); }
+      if(video){
+        const videoId=slides[i].dataset.rtVideo;
+        let last=video.currentTime, seconds=0, started=false,completed=false;
+        video.addEventListener("play",()=>{if(!started){emit("play",videoId);started=true;}last=video.currentTime;});
+        video.addEventListener("seeking",()=>{last=video.currentTime;});
+        video.addEventListener("timeupdate",()=>{const diff=video.currentTime-last;if(!video.paused&&diff>0&&diff<2)seconds+=diff;last=video.currentTime;if(!completed&&video.duration>0&&video.currentTime>=video.duration*.95){emit("complete",videoId);completed=true;}if(seconds>=30){emit("watch",videoId,Math.floor(seconds));seconds=0;}});
+        flushWatch=()=>{if(seconds>=1)emit("watch",videoId,Math.min(300,Math.floor(seconds)));seconds=0;};
+        if(!reduced()){video.muted=true;video.playsInline=true;video.play().catch(()=>{});}
+      }
     }
     root.addEventListener("click", event => {
+      if(event.target.closest("[data-rt-product-link]"))emit("product_click");
       const target = event.target.closest("button");
       if (!target) return;
       if (target.hasAttribute("data-rt-open")) {
@@ -73,12 +91,15 @@
     async function addItems(items,button) {
       if(adding)return;
       adding=true; button.disabled = true; status.textContent = "Adding to cart…";
+      const videoId=slides[index]?.dataset.rtVideo;
+      const tagged=items.map(item=>({...item,properties:{_reeltap_video:videoId,_reeltap_widget:widget}}));
       try {
         const rootUrl = window.Shopify?.routes?.root || "/";
-        const res = await fetch(rootUrl + "cart/add.js", {method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({items})});
+        const res = await fetch(rootUrl + "cart/add.js", {method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({items:tagged})});
         if (!res.ok) throw new Error("Cart request failed");
         const cart = await fetch(rootUrl + "cart.js").then(r => r.ok ? r.json() : null).catch(() => null);
         document.dispatchEvent(new CustomEvent("reeltap:cart-updated",{detail:{cart}}));
+        emit("add_to_cart",videoId,items.length);
         status.textContent = "Added to cart. Continue watching or view your cart.";
       } catch { status.textContent = "Could not add to cart. Check availability or try again."; }
       finally { button.disabled = false; adding=false; }

@@ -6,7 +6,7 @@
 {% endif %}
 {% assign playlist = block.settings.playlist | strip | downcase %}
 {% assign count = 0 %}
-<div class="rt-widget rt-{{ block.settings.layout }}" data-reeltap style="--rt-radius: {{ block.settings.radius }}px; --rt-mobile: {{ block.settings.mobile_cards }}; --rt-desktop: {{ block.settings.desktop_cards }}; --rt-bottom: {{ block.settings.floating_bottom }}px;" {{ block.shopify_attributes }}>
+<div class="rt-widget rt-{{ block.settings.layout }}" data-reeltap data-rt-widget="{{ block.id | escape }}" style="--rt-radius: {{ block.settings.radius }}px; --rt-mobile: {{ block.settings.mobile_cards }}; --rt-desktop: {{ block.settings.desktop_cards }}; --rt-bottom: {{ block.settings.floating_bottom }}px;" {{ block.shopify_attributes }}>
   <h2>{{ block.settings.heading | escape }}</h2>
   <div class="rt-track">
     {% for entry in entries limit: 50 %}
@@ -25,7 +25,7 @@
       {% assign count = count | plus: 1 %}
       {% assign media = entry.video_file.value %}
       {% assign cover = entry.thumbnail.value | first %}
-      <button type="button" class="rt-card" data-rt-open="{{ count | minus: 1 }}" aria-label="Watch {{ entry.title.value | escape }}">
+      <button type="button" class="rt-card" data-rt-open="{{ count | minus: 1 }}" data-rt-video="{{ entry.system.handle | escape }}" aria-label="Watch {{ entry.title.value | escape }}">
         <span class="rt-poster">
           {% if cover.preview_image != blank %}
             {{ cover.preview_image | image_url: width: 480 | image_tag: loading: 'lazy', widths: '160,240,360,480', alt: '' }}
@@ -38,7 +38,7 @@
         </span>
         <span class="rt-card-title">{{ entry.title.value | escape }}</span>
       </button>
-      <template data-rt-slide>
+      <template data-rt-slide data-rt-video="{{ entry.system.handle | escape }}">
         <div class="rt-media">
           {% if entry.platform.value == 'shopify' and media != blank %}
             {{ media | video_tag: controls: true, autoplay: false, muted: true, loop: true, playsinline: true, preload: 'none', image_size: '720x' }}
@@ -57,7 +57,7 @@
           {% for tagged in entry.products.value limit: 10 %}
             {% if tagged == blank %}{% continue %}{% endif %}
             <div class="rt-product">
-              <a href="{{ tagged.url }}">
+              <a href="{{ tagged.url }}" data-rt-product-link>
                 {% if tagged.featured_image %}
                   {{ tagged.featured_image | image_url: width: 160 | image_tag: loading: 'lazy', alt: '' }}
                 {% endif %}

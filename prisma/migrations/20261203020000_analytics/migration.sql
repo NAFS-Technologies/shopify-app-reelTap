@@ -1,0 +1,11 @@
+CREATE TABLE "ReelPixel" ("shop" TEXT NOT NULL PRIMARY KEY,"keyHash" TEXT NOT NULL);
+CREATE TABLE "ReelEvent" ("id" TEXT NOT NULL PRIMARY KEY,"shop" TEXT NOT NULL,"video" TEXT NOT NULL,"widget" TEXT NOT NULL,"kind" TEXT NOT NULL,"amount" INTEGER NOT NULL,"createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX "ReelEvent_shop_createdAt_idx" ON "ReelEvent"("shop","createdAt");
+CREATE INDEX "ReelEvent_createdAt_idx" ON "ReelEvent"("createdAt");
+CREATE TABLE "ReelOrder" ("id" TEXT NOT NULL PRIMARY KEY,"shop" TEXT NOT NULL,"cancelled" BOOLEAN NOT NULL DEFAULT false,"createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX "ReelOrder_shop_idx" ON "ReelOrder"("shop");
+CREATE INDEX "ReelOrder_createdAt_idx" ON "ReelOrder"("createdAt");
+CREATE TABLE "ReelSale" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,"shop" TEXT NOT NULL,"orderId" TEXT NOT NULL,"video" TEXT NOT NULL,"widget" TEXT NOT NULL,"currency" TEXT NOT NULL,"amountMicros" BIGINT NOT NULL,"quantity" INTEGER NOT NULL,"createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX "ReelSale_shop_createdAt_idx" ON "ReelSale"("shop","createdAt");
+CREATE INDEX "ReelSale_orderId_idx" ON "ReelSale"("orderId");
+CREATE INDEX "ReelSale_createdAt_idx" ON "ReelSale"("createdAt");

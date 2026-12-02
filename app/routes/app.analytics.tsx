@@ -1,0 +1,50 @@
+import type {ActionFunctionArgs,LoaderFunctionArgs} from "react-router";
+import {useFetcher,useLoaderData} from "react-router";
+import {authenticate} from "../shopify.server";
+import {report,pixelStatus,enablePixel,disablePixel} from "../reeltap/analytics.server";
+import {listVideos,videoView} from "../reeltap/shopify-content.server";
+export async function loader({request}:LoaderFunctionArgs){
+  const {admin,session}=await authenticate.admin(request);
+  const raw=Number(new URL(request.url).searchParams.get("days")),days=[7,30,90].includes(raw)?raw:30;
+  const [data,pixel,library]=await Promise.all([report(session.shop,days),pixelStatus(admin,session.shop),listVideos(admin)]);
+  return {data,pixel,days,names:Object.fromEntries(library.nodes.map(v=>{const video=videoView(v);return [video.handle,video.title];}))};
+}
+export async function action({request}:ActionFunctionArgs){
+  const {admin,session}=await authenticate.admin(request);
+  const form=await request.formData();
+  try{
+    if(form.get("intent")==="enable")await enablePixel(admin,session.shop);
+    else if(form.get("intent")==="disable")await disablePixel(admin,session.shop);
+    else throw new Error("Unknown action.");
+    return {error:false,message:"Analytics settings updated."};
+  }catch(e){return {error:true,message:e instanceof Error?e.message:"Settings update failed."};}
+}
+export default function Analytics(){
+  const {data,pixel,days,names}=useLoaderData<typeof loader>(),f=useFetcher<typeof action>(),c=data.counts;
+  return <s-page heading="Analytics">
+    <s-section heading="Tracking">
+      <s-paragraph>Video engagement is captured by the ReelTap Shopify web pixel only when analytics consent is available. Order attribution uses tagged cart lines in paid order webhooks, not view-through estimates.</s-paragraph>
+      <s-stack direction="inline" gap="base"><s-badge tone={pixel.enabled&&pixel.configured?"success":"neutral"}>{pixel.enabled&&pixel.configured?"Pixel active":"Pixel inactive or setup required"}</s-badge>
+        <s-button disabled={f.state!=="idle"||!pixel.available} onClick={()=>f.submit({intent:pixel.enabled&&pixel.configured?"disable":"enable"},{method:"POST"})}>{pixel.enabled&&pixel.configured?"Disable pixel":"Enable or repair pixel"}</s-button>
+      </s-stack>
+      {!pixel.available&&<s-banner tone="warning">Pixel status unavailable. Check Shopify extension deployment and access scopes.</s-banner>}
+      {f.data&&<s-banner tone={f.data.error?"critical":"success"}>{f.data.message}</s-banner>}
+    </s-section>
+    <s-section heading={"Last "+days+" days"}>
+      <s-stack direction="inline" gap="base">{[7,30,90].map(d=><s-button key={d} href={"/app/analytics?days="+d} variant={days===d?"primary":"secondary"}>{d} days</s-button>)}</s-stack>
+      <s-stack direction="inline" gap="base">
+        {[["Card impressions",c.impression||0],["Player opens",c.open||0],["Playback starts",c.play||0],["Completed plays",c.complete||0],["Watch seconds",c.watch||0],["Product clicks",c.product_click||0],["Items added",c.add_to_cart||0],["Checkout signals",c.checkout_started||0],["Tagged paid orders",data.orders]].map(([name,value])=><s-box key={name} padding="base" borderWidth="base" borderRadius="base"><s-text>{name}</s-text><s-heading>{Number(value).toLocaleString()}</s-heading></s-box>)}
+      </s-stack>
+    </s-section>
+    <s-section heading="Direct attributed merchandise">
+      <s-paragraph>Paid tagged line amounts less reported discounts, in shop currency. Cancelled orders excluded. Refunds, order edits, tax adjustments and indirect sales are not reconciled; this is not net revenue.</s-paragraph>
+      {data.sales.length?data.sales.map(s=><s-box key={s.currency} padding="base"><s-heading>{s.amount.toLocaleString(undefined,{style:"currency",currency:s.currency})}</s-heading><s-text>{s.quantity} tagged items</s-text></s-box>):<s-paragraph>No attributed paid orders recorded.</s-paragraph>}
+    </s-section>
+    <s-section heading="Top videos">
+      <s-table><s-table-header-row><s-table-header>Video</s-table-header><s-table-header>Opens</s-table-header><s-table-header>Plays</s-table-header><s-table-header>Items added</s-table-header></s-table-header-row><s-table-body>{data.videos.map(v=><s-table-row key={v.id}><s-table-cell>{names[v.id]||v.id}</s-table-cell><s-table-cell>{v.metrics.open||0}</s-table-cell><s-table-cell>{v.metrics.play||0}</s-table-cell><s-table-cell>{v.metrics.add_to_cart||0}</s-table-cell></s-table-row>)}</s-table-body></s-table>
+    </s-section>
+    <s-section heading="Widget performance">
+      <s-table><s-table-header-row><s-table-header>Placement</s-table-header><s-table-header>Impressions</s-table-header><s-table-header>Opens</s-table-header><s-table-header>Items added</s-table-header></s-table-header-row><s-table-body>{data.widgets.map(w=><s-table-row key={w.id}><s-table-cell>{w.id}</s-table-cell><s-table-cell>{w.metrics.impression||0}</s-table-cell><s-table-cell>{w.metrics.open||0}</s-table-cell><s-table-cell>{w.metrics.add_to_cart||0}</s-table-cell></s-table-row>)}</s-table-body></s-table>
+    </s-section>
+  </s-page>;
+}

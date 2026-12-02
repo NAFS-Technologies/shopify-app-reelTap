@@ -3,7 +3,7 @@ client_id = ""
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "read_products,read_files,write_files,read_metaobjects,write_metaobjects"
+scopes = "read_products,read_files,write_files,read_metaobjects,write_metaobjects,write_pixels,read_customer_events,read_orders"
 
 [webhooks]
 api_version = "2026-10"
@@ -22,6 +22,14 @@ api_version = "2026-10"
   [[webhooks.subscriptions]]
   uri = "/webhooks/privacy"
   compliance_topics = ["customers/data_request","customers/redact","shop/redact"]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders/paid"
+  topics = ["orders/paid"]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders/cancelled"
+  topics = ["orders/cancelled"]
 
 [metaobjects.app.reeltap_video]
 name = "ReelTap video"
