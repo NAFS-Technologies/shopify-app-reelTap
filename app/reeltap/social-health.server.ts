@@ -12,8 +12,10 @@ async function check(admin:Admin,video:ReturnType<typeof videoView>){
   if(video.platform==="shopify")return;
   const parsed=parseSocial(video.permalink);
   if(parsed.platform!==video.platform)throw new Error("Social source does not match the video.");
-  const version=process.env.META_GRAPH_VERSION||"v27.0";
-  if(!/^v\d+\.\d+$/.test(version))throw new Error("Invalid Meta Graph API version.");
+  const version=process.env.META_OEMBED_GRAPH_VERSION||process.env.META_GRAPH_VERSION||"";
+  if(parsed.platform==="instagram"&&!/^v\d+\.\d+$/.test(version)){
+    await patchVideo(admin,video.id,{health_status:"unverified",health_checked_at:new Date().toISOString()});return "unverified";
+  }
   const url=new URL(parsed.platform==="instagram"?"https://graph.facebook.com/"+version+"/instagram_oembed":"https://www.tiktok.com/oembed");
   url.searchParams.set("url",parsed.permalink);
   if(parsed.platform==="instagram")url.searchParams.set("omitscript","true");

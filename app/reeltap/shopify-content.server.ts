@@ -83,6 +83,10 @@ export async function importFile(admin: Admin, id: string, title: string, creato
 export async function updateVideo(admin:Admin,handle:string,title:string,playlist:string,products:string[],publish:boolean,thumbnail:string,transcript:string,timing:unknown,captions:string) {
   const entry=await find(admin,VIDEO,handle);
   if(!entry)throw new Error("Video no longer exists.");
+  if(publish&&getField(entry,"platform")==="shopify"){
+    const r=await gql<{node:{fileStatus?:string}|null}>(admin,"query ReelTapPublishReady($id:ID!){node(id:$id){... on Video{fileStatus}}}",{id:getField(entry,"video_file")});
+    if(r.node?.fileStatus!=="READY")throw new Error("Shopify video is not ready.");
+  }
   title=title.trim();playlist=playlist.trim();
   if(!title||title.length>120||/[\r\n]/.test(title)||playlist.length>80||/[\r\n]/.test(playlist))throw new Error("Enter a title (1–120 characters) and optional playlist (up to 80 characters).");
   if(products.length>10||products.some(id=>!/^gid:\/\/shopify\/Product\/\d+$/.test(id)))throw new Error("Choose at most 10 products.");
@@ -113,6 +117,7 @@ export async function deleteVideo(admin:Admin,handle:string){
   const data=await gql<{metaobjectDelete:{deletedId:string|null;userErrors:{message:string}[]}}>(admin,
     "mutation ReelTapDelete($id:ID!){metaobjectDelete(id:$id){deletedId userErrors{message}}}",{id:entry.id});
   if(data.metaobjectDelete.userErrors.length)throw new Error(data.metaobjectDelete.userErrors.map(e=>e.message).join("; "));
+  try{await syncProductIndex(admin,entry.id,videoView(entry).products,[],false);}catch{/* Shopify removes deleted references; remaining index entries are filtered at render time. */}
 }
 export function videoView(entry:Entry){
   let products:string[]=[];
