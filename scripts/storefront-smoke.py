@@ -218,6 +218,44 @@ def test_delayed_cart(browser):
     print('PASS delayed cart: completion updates the count but not the next video status')
 
 
+def test_multi_widget(browser):
+    page=browser.new_page(viewport={'width':390,'height':844}, reduced_motion='reduce')
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.route('**/*',lambda route:route.abort())
+    page.set_content(immersive_markup(True))
+    page.evaluate("""() => {
+      const copy=document.querySelector('[data-reeltap]').cloneNode(true);copy.dataset.rtWidget='block_2';
+      document.body.append(copy);window.count=0;window.fetch=async(url,options)=>{
+        if(url==='/en/cart/add.js'){count++;return new Response('{}');}
+        if(url==='/en/cart.js')return new Response(JSON.stringify({item_count:count,items:[]}));
+        throw new Error('Unexpected '+url);
+      };
+    }""")
+    page.add_style_tag(path=str(BASE/'extensions/reeltap-theme/assets/reeltap.css'))
+    page.add_script_tag(path=str(SOURCE))
+    root=page.locator('[data-reeltap]').first
+    second=page.locator('[data-reeltap]').nth(1)
+    root.locator('[data-rt-open="0"]').click()
+    root.locator('.rt-cc').click()
+    root.locator('[data-rt-shop-toggle]').click()
+    root.get_by_role('button',name='Add first').click()
+    page.wait_for_function('document.querySelectorAll("[data-rt-bag-toggle]")[1].textContent.endsWith("(1)")')
+    root.locator('[data-rt-next]').click()
+    root.locator('[data-rt-prev]').click()
+    assert root.locator('.rt-cc').get_attribute('aria-pressed')=='true'
+    page.keyboard.press('Escape')
+    page.wait_for_function('!document.querySelector("dialog").open')
+    second.locator('[data-rt-open="0"]').click()
+    assert second.locator('.rt-cc').get_attribute('aria-pressed')=='true'
+    assert second.locator('[data-rt-bag-toggle]').inner_text().endswith('(1)')
+    page.keyboard.press('Escape')
+    page.wait_for_function('!document.querySelectorAll("dialog")[1].open')
+    assert not errors,errors
+    page.close()
+    print('PASS multiple widgets: synchronized cart count and same-document caption preference')
+
+
 if __name__ == '__main__':
     with sync_playwright() as p:
         options = {'headless': True, 'args': ['--no-sandbox']}
@@ -232,5 +270,6 @@ if __name__ == '__main__':
             run(browser, {'width': 1280, 'height': 800}, immersive=True)
             test_immersive_options(browser)
             test_delayed_cart(browser)
+            test_multi_widget(browser)
         finally:
             browser.close()
