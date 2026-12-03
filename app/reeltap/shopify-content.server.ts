@@ -325,3 +325,14 @@ async function collectionMembers(admin:Admin,collection:string,videos:ReturnType
   }
   return members;
 }
+
+/** Resolve the actual saved reference order, independently of library pagination. */
+export async function playlistVideos(admin:Admin,handle:string){
+  const playlist=await getPlaylist(admin,handle);
+  if(!playlist)throw new Error("Playlist no longer exists.");
+  const ids=[...new Set(playlist.videos.filter(id=>/^gid:\/\/shopify\/Metaobject\/\d+$/.test(id)))].slice(0,25);
+  if(!ids.length)return [];
+  const result=await gql<{nodes:(Entry&{type:string}|null)[]}>(admin,"query ReelTapPlaylistPreview($ids:[ID!]!){nodes(ids:$ids){... on Metaobject{type "+fields+"}}}",{ids});
+  const byId=new Map(result.nodes.filter((entry):entry is Entry&{type:string}=>Boolean(entry&&typeof entry.type==="string"&&(entry.type===VIDEO||/^app--\d+--reeltap_video$/.test(entry.type))&&/^(shopify|instagram|tiktok)-[a-f0-9]{32}$/.test(entry.handle))).map(entry=>[entry.id,videoView(entry)]));
+  return ids.flatMap(id=>{const entry=byId.get(id);return entry?.published?[entry]:[];});
+}
