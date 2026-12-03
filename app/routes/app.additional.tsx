@@ -2,6 +2,7 @@ import {reserveUsage} from "../reeltap/quota.server";
 import {randomUUID} from "node:crypto";
 import {presetHandle,widgetDraftSignature,previewSelection} from "../reeltap/ux.mjs";
 import WidgetPreview from "../reeltap/WidgetPreview";
+import StorefrontCanvas from "../reeltap/StorefrontCanvas";
 import {createElement,useEffect,useRef,useState} from "react";
 import type {LoaderFunctionArgs,ActionFunctionArgs} from "react-router";
 import {useFetcher,useLoaderData,useBlocker} from "react-router";
@@ -43,14 +44,14 @@ function Builder({preset,videos,playlists,suffix,links,onClose}:BuilderProps){
  const patch=<K extends keyof Settings>(key:K,value:Settings[K])=>setS(old=>({...old,[key]:value}));
  const [stableSuffix]=useState(suffix),[persisted,setPersisted]=useState(()=>widgetDraftSignature(preset?.title||"",preset?.handle||"",preset?.settings||normalizeWidget({...widgetDefaults,inheritTheme:true}))),[submitted,setSubmitted]=useState<{handle:string;snapshot:string;savedSnapshot:string}|null>(null),[closeConfirm,setCloseConfirm]=useState(false),[copyResult,setCopyResult]=useState("");
  const actualHandle=handle||presetHandle(title,stableSuffix),snapshot=widgetDraftSignature(title,handle,s),dirty=snapshot!==persisted;
- const ok=contrast(s.text,s.background)>=4.5,cols=Number(device==="mobile"?s.mobile:s.desktop),accentText=contrast(s.accent,"#ffffff")>=4.5?"#ffffff":"#000000";
+ const ok=contrast(s.text,s.background)>=4.5;
  const contentFetcher=useFetcher<{playlist:string;videos:{id:string;handle:string;title:string;cover:string}[];error:string}>(),loadContent=contentFetcher.load;
  const playlistRequested=useRef("");
  useEffect(()=>{if(s.playlist&&playlistRequested.current!==s.playlist){playlistRequested.current=s.playlist;loadContent("/app/widget-content?playlist="+encodeURIComponent(s.playlist));}else if(!s.playlist)playlistRequested.current="";},[s.playlist,loadContent]);
  const selection=previewSelection(s.playlist,videos,contentFetcher.data);
  const preview=selection.videos as {id:string;handle:string;title:string;cover:string}[];
- const shown=preview;
- const grid=["gallery","feed","reviews","look","pdp"].includes(s.layout),round=s.layout==="stories",hero=["hero","banner"].includes(s.layout),float=["floating","sticky"].includes(s.layout);
+ const [previewHandle,setPreviewHandle]=useState("");
+ const selectedVideo=preview.find(v=>v.handle===previewHandle)||preview[0];
  const busy=f.state!=="idle",blocker=useBlocker(dirty||busy);
  useEffect(()=>{void(dirty?shopify.saveBar.show("reeltap-widget-save"):shopify.saveBar.hide("reeltap-widget-save")).catch(()=>{});},[dirty,shopify]);
  useEffect(()=>()=>{void shopify.saveBar.hide("reeltap-widget-save").catch(()=>{});},[shopify]);
@@ -67,10 +68,10 @@ function Builder({preset,videos,playlists,suffix,links,onClose}:BuilderProps){
  <div className="rt-widget-studio">
  <section className="rt-widget-canvas" aria-label="Widget preview">
  <div className="rt-section-head"><h3>Preview</h3><div className="rt-toolbar">{["mobile","desktop"].map(d=><button key={d} type="button" className="rt-tab-button" aria-pressed={device===d} onClick={()=>setDevice(d)}>{d==="mobile"?"Mobile":"Desktop"}</button>)}</div></div>
- <div className="rt-device-frame" style={{maxWidth:device==="mobile"?360:s.maxWidth}}><div style={{padding:s.padding,background:s.inheritTheme?"#fff":s.background,color:s.inheritTheme?"#171717":s.text,overflow:"hidden"}}><h3>{s.heading}</h3>
- <div style={{display:grid?"grid":"flex",gridTemplateColumns:"repeat("+Math.max(1,Math.floor(cols))+",minmax(0,1fr))",gap:s.gap,overflow:"hidden",justifyContent:float?"flex-end":"start"}}>{shown.slice(0,float?1:Math.min(s.limit,8)).map(v=><div key={v.id} style={{minWidth:0,flex:float?"0 0 92px":round?"0 0 72px":hero?"0 0 100%":grid?"auto":"0 0 calc((100% - "+((cols-1)*s.gap)+"px)/"+cols+")"}}>{v.handle?<WidgetPreview video={v.handle} title={v.title}><span className="rt-widget-poster" style={{aspectRatio:round?"1":hero?(device==="mobile"?"9/12":"16/9"):s.ratio,borderRadius:round?"50%":s.radius}}>{v.cover&&<img src={v.cover} alt=""/>}<span className="rt-preview-play" style={{background:s.accent,color:accentText}}>▶</span>{s.showCTA&&!round&&<span className="rt-preview-cta" style={{background:s.accent,color:accentText}}>Shop now</span>}</span></WidgetPreview>:<span className="rt-widget-poster" style={{aspectRatio:round?"1":hero?(device==="mobile"?"9/12":"16/9"):s.ratio,borderRadius:round?"50%":s.radius}}>{v.cover&&<img src={v.cover} alt=""/>}<span className="rt-preview-play" style={{background:s.accent,color:accentText}}>▶</span>{s.showCTA&&!round&&<span className="rt-preview-cta" style={{background:s.accent,color:accentText}}>Shop now</span>}</span>}{s.showTitle&&<div className="rt-preview-caption">{v.title}</div>}</div>)}</div></div></div>
+ <StorefrontCanvas settings={s} device={device} videos={preview}/>
+ {selectedVideo&&<div className="rt-content-preview"><s-select label="Preview a video" value={selectedVideo.handle} onChange={e=>setPreviewHandle(e.currentTarget.value)}>{preview.map(v=><s-option key={v.handle} value={v.handle}>{v.title}</s-option>)}</s-select><WidgetPreview key={selectedVideo.handle} video={selectedVideo.handle} title={selectedVideo.title}><span className="rt-preview-video-action">Watch preview ↗</span></WidgetPreview></div>}
  {selection.state==="loading"?<s-spinner accessibilityLabel="Loading playlist preview"/>:selection.state==="error"?<s-banner tone="warning">Playlist preview unavailable. <s-button onClick={()=>loadContent("/app/widget-content?playlist="+encodeURIComponent(s.playlist))}>Retry</s-button></s-banner>:selection.state==="empty"&&s.playlist?<s-paragraph>This playlist has no published videos.</s-paragraph>:null}
- <p className="rt-muted">{preview.length?s.playlist?"Published videos in saved playlist order.":"Published covers from the available library batch.":s.playlist?"":"Publish a video to preview this widget."} Verify actual theme rendering in Shopify.</p>
+ <p className="rt-muted">{preview.length?s.playlist?"Published videos in saved playlist order.":"Published covers from the available library batch.":s.playlist?"":"Publish a video to preview this widget."} Layout preview uses ReelTap storefront styles. Theme fonts, contextual product matching and live cart behavior must be verified in Shopify.</p>
  </section>
  <section className="rt-widget-inspector" aria-label="Widget settings">
  {step===0&&<s-stack gap="base"><h3>Choose a layout</h3><div className="rt-template-grid">{categories.map(category=><button key={category.name} type="button" className="rt-template-tile" aria-pressed={category.layouts.includes(s.layout)} onClick={()=>patch("layout",category.layouts[0])}><LayoutArt layout={category.layouts[0]}/><strong>{category.name}</strong></button>)}</div><s-select label="Layout variant" value={s.layout} onChange={e=>patch("layout",e.currentTarget.value)}>{widgetLayouts.filter(l=>categories.some(c=>c.layouts.includes(s.layout)&&c.layouts.includes(l))).map(l=><s-option key={l} value={l}>{labels[l]}</s-option>)}</s-select><s-button variant="primary" onClick={()=>setStep(2)}>Customize</s-button></s-stack>}
