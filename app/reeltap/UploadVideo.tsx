@@ -39,16 +39,16 @@ export default function UploadVideo(){
       }
       setStatus("Still processing. Check again or import the video later from Shopify Files.");
     }catch(e){if(!signal.aborted){setStatus("");setError(e instanceof Error?e.message:"Upload failed.");}}
-    finally{if(!signal.aborted)setBusy(false);}
+    finally{if(cancel.current===controller){cancel.current=null;setBusy(false);}}
   }
   return <s-section heading="Upload a video">
-    <s-paragraph>MP4, MOV or WebM, up to 250 MB. Files go straight to Shopify; ReelTap does not store the video.</s-paragraph>
+    <s-paragraph>MP4, MOV or WebM · Up to 250 MB</s-paragraph>
     <s-stack direction="block" gap="base">
-      <label>Choose video <input type="file" accept="video/mp4,video/quicktime,video/webm" disabled={busy} onChange={e=>{setFile(e.target.files?.[0]||null);setTicket("");}}/></label>
+      <label className="rt-upload-area"><span aria-hidden="true">↑</span><strong>{file?file.name:"Choose a video"}</strong><small>{file?(file.size/1048576).toFixed(1)+" MB":"Upload from your device"}</small><input type="file" accept="video/mp4,video/quicktime,video/webm" disabled={busy} onChange={e=>{setFile(e.target.files?.[0]||null);setTicket("");}}/></label>
       <s-text-field label="Title" value={title} disabled={busy} onInput={e=>setTitle(e.currentTarget.value)}/>
-      <s-button variant="primary" disabled={busy||!file} onClick={()=>run()}>Upload to Shopify</s-button>
+      <s-stack direction="inline" gap="base"><s-button variant="primary" disabled={busy||!file} onClick={()=>run()}>{busy?"Uploading…":"Upload video"}</s-button>{busy&&<s-button onClick={()=>{cancel.current?.abort();cancel.current=null;setBusy(false);setStatus("Stopped. If Shopify has already received the video, check Shopify Files before retrying.");}}>Stop waiting</s-button>}</s-stack>
       {ticket&&!busy&&<s-button onClick={()=>run(true)}>Check processing status</s-button>}
-      {status&&<s-banner tone="info">{status}</s-banner>}{error&&<s-banner tone="critical">{error}</s-banner>}
+      {status&&<div className="rt-upload-status" role="status">{busy&&<s-spinner accessibilityLabel="Upload in progress"/>}<span>{status}</span>{!busy&&!file&&!ticket&&<s-link href="/app/videos?status=draft">View drafts</s-link>}</div>}{error&&<s-banner tone="critical">{error}</s-banner>}
     </s-stack>
   </s-section>;
 }

@@ -81,6 +81,11 @@ def run(browser, viewport, tracking=True, immersive=False):
     page.get_by_role('button', name='Minimize').click()
     assert dialog.evaluate('(d)=>d.open && d.classList.contains("rt-minimized")')
     assert page.evaluate('document.documentElement.style.overflow') == ''
+    if immersive:
+        for attr in ['prev','next','share','position','minimize','bag-toggle']:
+            assert page.locator(f'dialog [data-rt-{attr}]').is_hidden(), f'minimized {attr} must be hidden'
+        assert page.locator('dialog .rt-toolbar').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1'), 'mini toolbar must not overflow'
+        assert page.locator('dialog [data-rt-close]').is_visible()
     page.get_by_role('button', name='Restore').click()
     assert dialog.evaluate('(d)=>d.open && !d.classList.contains("rt-minimized")')
     if immersive and viewport['width'] < 750:
