@@ -37,3 +37,6 @@
 @media(max-width:500px){.rt-admin .rt-calendar-cell{padding:4px;min-height:55px}.rt-admin .rt-calendar-cell small{font-size:.6rem}.rt-admin .rt-calendar{gap:3px}}
 
 .rt-admin .rt-setup-progress{width:100%;height:8px;border-radius:6px;accent-color:#008060}.rt-admin .rt-guide-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--rt-ui-line)}.rt-admin .rt-guide-row>div{flex:1;min-width:160px}.rt-admin .rt-guide-row p{margin:5px 0;color:var(--rt-ui-muted);font-size:.875rem}.rt-admin .rt-guide-row s-checkbox{flex-basis:100%}.rt-admin .rt-guide-row:last-child{border-bottom:0}
+
+.rt-admin .rt-media-skeleton{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}.rt-admin .rt-media-skeleton span{aspect-ratio:1;background:#e8e9e9;border-radius:8px}.rt-admin .rt-guide-row p{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.rt-admin .rt-media-skeleton span{animation:rtSkeletonPulse 1.2s ease-in-out infinite alternate}@keyframes rtSkeletonPulse{to{opacity:.55}}}

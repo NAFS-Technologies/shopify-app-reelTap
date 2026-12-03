@@ -1,5 +1,5 @@
 import WorkspaceNav from "../reeltap/WorkspaceNav";
-import {useState,useRef} from "react";
+import {useState,useRef,useEffect} from "react";
 import type {LoaderFunctionArgs,ActionFunctionArgs} from "react-router";
 import {useFetcher,useLoaderData} from "react-router";
 import {authenticate} from "../shopify.server";
@@ -10,7 +10,7 @@ import MediaPicker from "../reeltap/MediaPicker";
 export async function loader({request}:LoaderFunctionArgs){
   const {admin,session}=await authenticate.admin(request),jobs=await listCampaigns(session.shop);
   const names=await Promise.all(jobs.map(async j=>({handle:j.handle,title:(await getVideo(admin,j.handle).catch(()=>null))?.title||j.handle})));
-  return {jobs,names:Object.fromEntries(names.map(n=>[n.handle,n.title]))};
+  const requested=new URL(request.url).searchParams.get("video");const selected=requested?await getVideo(admin,requested).catch(()=>null):null;return {jobs,names:Object.fromEntries(names.map(n=>[n.handle,n.title])),selected:selected?{handle:selected.handle,title:selected.title}:null};
 }
 export async function action({request}:ActionFunctionArgs){
   const {admin,session}=await authenticate.admin(request),f=await request.formData(),v=(k:string)=>String(f.get(k)||"");
@@ -22,8 +22,9 @@ export async function action({request}:ActionFunctionArgs){
   }catch(e){return {error:true,message:e instanceof Error?e.message:"Schedule failed."};}
 }
 export default function Campaigns(){
-  const {jobs,names}=useLoaderData<typeof loader>(),f=useFetcher<typeof action>(),[handle,setHandle]=useState(""),[title,setTitle]=useState(""),[start,setStart]=useState(""),[end,setEnd]=useState(""),[rights,setRights]=useState(false),[browse,setBrowse]=useState(false);
+  const {jobs,names,selected}=useLoaderData<typeof loader>(),f=useFetcher<typeof action>(),[handle,setHandle]=useState(selected?.handle||""),[title,setTitle]=useState(selected?.title||""),[start,setStart]=useState(""),[end,setEnd]=useState(""),[rights,setRights]=useState(false),[browse,setBrowse]=useState(false);
   const scheduleDialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{if(selected?.handle&&!scheduleDialog.current?.open)scheduleDialog.current?.showModal();},[selected?.handle]);
   const [month,setMonth]=useState(()=>new Date().toISOString().slice(0,7));
   const monthStart=new Date(month+"-01T00:00:00Z"),days=new Date(Date.UTC(monthStart.getUTCFullYear(),monthStart.getUTCMonth()+1,0)).getUTCDate();
   const moveMonth=(amount:number)=>setMonth(new Date(Date.UTC(monthStart.getUTCFullYear(),monthStart.getUTCMonth()+amount,1)).toISOString().slice(0,7));

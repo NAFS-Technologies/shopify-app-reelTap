@@ -22,3 +22,9 @@ export function moveCue(cue,delta,duration,mode="move"){
  const start=Math.min(max-(cue.end-cue.start),Math.max(0,round(cue.start+delta)));
  return {...cue,start,end:Math.min(max,start+(cue.end-cue.start))};
 }
+
+export function fitMedia(width,height,videoWidth,videoHeight){
+ if(![width,height,videoWidth,videoHeight].every(v=>Number.isFinite(v)&&v>0))return {x:0,y:0,width:Math.max(1,width||1),height:Math.max(1,height||1)};
+ const scale=Math.min(width/videoWidth,height/videoHeight),w=videoWidth*scale,h=videoHeight*scale;
+ return {x:(width-w)/2,y:(height-h)/2,width:w,height:h};
+}
