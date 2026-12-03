@@ -1,3 +1,4 @@
+import {captionDraftError} from "./caption-drafts.mjs";
 import {moveCue,fitMedia,cueAtPlayhead,trimAtPlayhead} from "./ux.mjs";
 import {useRef,useState,useEffect} from "react";
 type Cue={product:string;start:number;end:number;x:number;y:number};
@@ -5,7 +6,7 @@ type Props={src:string;cover:string;cues:Cue[];products:string[];labels:Record<s
 export default function Timeline({src,cover,cues,products,labels,onChange,captions}:Props){
   const video=useRef<HTMLVideoElement>(null),stage=useRef<HTMLDivElement>(null),[time,setTime]=useState(0),[duration,setDuration]=useState(0),[active,setActive]=useState(0),[fit,setFit]=useState({x:0,y:0,width:0,height:0});
   const track=useRef<HTMLTrackElement>(null),drag=useRef<{index:number;x:number;width:number;cue:Cue;mode:string}|null>(null);
-  useEffect(()=>{if(!track.current||!captions.trim())return;const node=track.current,url=URL.createObjectURL(new Blob([captions],{type:"text/vtt"}));node.src=url;return()=>{node.removeAttribute("src");URL.revokeObjectURL(url);};},[captions,src]);
+  useEffect(()=>{if(!track.current||!captions.trim()||captionDraftError(captions))return;const node=track.current,url=URL.createObjectURL(new Blob([captions],{type:"text/vtt"}));node.src=url;node.track.mode="showing";return()=>{node.removeAttribute("src");URL.revokeObjectURL(url);};},[captions,src]);
   useEffect(()=>{const element=video.current,holder=stage.current;if(!element||!holder)return;const measure=()=>{const bounds=element.getBoundingClientRect();setFit(fitMedia(bounds.width,bounds.height,element.videoWidth,element.videoHeight));};const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):null;observer?.observe(holder);element.addEventListener("loadedmetadata",measure);window.addEventListener("resize",measure);return()=>{observer?.disconnect();element.removeEventListener("loadedmetadata",measure);window.removeEventListener("resize",measure);};},[src]);
   const selected=Math.min(active,Math.max(0,cues.length-1)),cue=cues[selected],length=Math.min(3600,duration||Math.max(5,...cues.map(c=>c.end)));
   const patch=(change:Partial<Cue>)=>onChange(cues.map((c,i)=>i===selected?{...c,...change}:c));

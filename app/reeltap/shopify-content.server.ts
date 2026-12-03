@@ -325,3 +325,13 @@ async function collectionMembers(admin:Admin,collection:string,videos:ReturnType
   }
   return members;
 }
+
+export async function videoEntriesByIds(admin:Admin,ids:string[]){
+  const unique=[...new Set(ids.filter(id=>/^gid:\/\/shopify\/Metaobject\/\d+$/.test(id)))].slice(0,400);
+  const result:Entry[]=[];
+  for(let i=0;i<unique.length;i+=100){
+    const data=await gql<{nodes:(Entry & {type:string}|null)[]}>(admin,"query ReelTapPreviewEntries($ids:[ID!]!){nodes(ids:$ids){... on Metaobject{type "+fields+"}}}",{ids:unique.slice(i,i+100)});
+    for(const entry of data.nodes)if(entry&&(entry.type==="$app:reeltap_video"||/^app--\d+--reeltap_video$/.test(entry.type))&&entry.id)result.push(entry);
+  }
+  return result;
+}

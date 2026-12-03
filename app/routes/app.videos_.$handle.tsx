@@ -51,13 +51,13 @@ function VideoEditor({video,images,names,preview,ai}:{video:Video;images:Awaited
     setPending(undefined);
   }
   const dirty=current!==saved,storedPublished=(JSON.parse(saved) as [string,string,string[],boolean])[3],captionError=captionDraftError(captions);
-  const blocker=useBlocker(dirty&&!busy);
+  const blocker=useBlocker(dirty||busy);
   useEffect(()=>{
-    if(!dirty)return;
+    if(!dirty&&!busy)return;
     const listener=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
     window.addEventListener("beforeunload",listener);
     return()=>window.removeEventListener("beforeunload",listener);
-  },[dirty]);
+  },[dirty,busy]);
   const save=(next=published)=>{if(busy||captionError)return;setPublished(next);setPending({snapshot:JSON.stringify([title,playlist,products,next,thumbnail,transcript,timing,captions]),previous:fetcher.data});fetcher.submit({intent:"save",handle:video.handle,title,playlist,products:JSON.stringify(products),published:String(next),thumbnail,transcript,timing:JSON.stringify(timing),captions},{method:"POST"});};
   const discard=()=>{const [t,l,p,b,h,tr,ti,cc]=JSON.parse(saved) as [string,string,string[],boolean,string,string,Video["timing"],string];setTitle(t);setPlaylist(l);setProducts(p);setPublished(b);setThumbnail(h);setTranscript(tr);setTiming(ti);setCaptions(cc);};
   useEffect(()=>{void (dirty?shopify.saveBar.show("reeltap-editor"):shopify.saveBar.hide("reeltap-editor")).catch(()=>{});},[dirty,shopify]);
@@ -65,12 +65,12 @@ function VideoEditor({video,images,names,preview,ai}:{video:Video;images:Awaited
   async function pick(){
     try{
       const selected=await shopify.resourcePicker({type:"product",multiple:10,selectionIds:products.map(id=>({id}))});
-      if(selected){setProducts(selected.map(p=>p.id));setProductLabels(Object.fromEntries(selected.map(p=>[p.id,p.title])));setTiming(old=>old.filter(t=>selected.some(p=>p.id===t.product)));setPickerError("");}
+      if(selected){setProducts(selected.map(p=>p.id));setProductLabels(old=>({...old,...Object.fromEntries(selected.map(p=>[p.id,p.title]))}));setTiming(old=>old.filter(t=>selected.some(p=>p.id===t.product)));setPickerError("");}
     }catch{setPickerError("Unable to open the product picker. Try again.");}
   }
   return <>
     {createElement("ui-save-bar",{id:"reeltap-editor"},createElement("button",{variant:"primary",disabled:busy||Boolean(captionError),onClick:()=>save()} as {variant:string;disabled:boolean;onClick:()=>void},"Save"),createElement("button",{disabled:busy,onClick:discard},"Discard"))}
-    <s-section><div className="rt-studio-header"><div><s-badge tone={storedPublished?"success":"neutral"}>{storedPublished?"Published":"Draft"}</s-badge><span>{video.platform}</span>{video.permalink&&<s-link href={video.permalink} target="_blank">Original video</s-link>}</div><s-stack direction="inline" gap="base"><s-button disabled={busy||!dirty||Boolean(captionError)} onClick={()=>save()}>Save changes</s-button><s-button variant="primary" disabled={busy||Boolean(captionError)} onClick={()=>save(!storedPublished)}>{storedPublished?"Unpublish":"Publish video"}</s-button><s-link href={"/app/campaigns?video="+encodeURIComponent(video.handle)}>Schedule</s-link></s-stack></div>{fetcher.data&&<s-banner tone={fetcher.data.error?"critical":"success"}>{fetcher.data.message}</s-banner>}{captionError&&<s-banner tone="warning">Complete the caption edits before saving. <s-button onClick={()=>setPanel("captions")}>Review captions</s-button></s-banner>}{blocker.state==="blocked"&&<s-banner tone="warning">You have unsaved changes. <s-button onClick={()=>blocker.reset()}>Keep editing</s-button><s-button onClick={()=>{void shopify.saveBar.hide("reeltap-editor").catch(()=>{});blocker.proceed();}}>Discard and leave</s-button></s-banner>}</s-section>
+    <s-section><div className="rt-studio-header"><div><s-badge tone={storedPublished?"success":"neutral"}>{storedPublished?"Published":"Draft"}</s-badge><span>{video.platform}</span>{video.permalink&&<s-link href={video.permalink} target="_blank">Original video</s-link>}</div><s-stack direction="inline" gap="base"><s-button disabled={busy||!dirty||Boolean(captionError)} onClick={()=>save()}>Save changes</s-button><s-button variant="primary" disabled={busy||Boolean(captionError)} onClick={()=>save(!storedPublished)}>{storedPublished?"Unpublish":"Publish video"}</s-button><s-link href={"/app/campaigns?video="+encodeURIComponent(video.handle)}>Schedule</s-link></s-stack></div>{fetcher.data&&<s-banner tone={fetcher.data.error?"critical":"success"}>{fetcher.data.message}</s-banner>}{captionError&&<s-banner tone="warning">Complete the caption edits before saving. <s-button onClick={()=>setPanel("captions")}>Review captions</s-button></s-banner>}{blocker.state==="blocked"&&<s-banner tone="warning">You have unsaved changes. <s-button onClick={()=>blocker.reset()}>Keep editing</s-button><s-button disabled={busy} onClick={()=>{void shopify.saveBar.hide("reeltap-editor").catch(()=>{});blocker.proceed();}}>Discard and leave</s-button></s-banner>}</s-section>
     <div className="rt-studio">
       <section className="rt-studio-canvas" aria-label="Video preview and timeline">
         {video.platform==="shopify"?<Timeline src={preview.url} cover={image?.image?.url||preview.cover} cues={timing} products={products} labels={productLabels} onChange={setTiming} captions={captions}/>:<div className="rt-studio-social">{preview.cover&&<img src={preview.cover} alt="" loading="lazy"/>}<p>Social playback is provided by {video.platform}.</p>{video.permalink&&<s-button href={video.permalink} target="_blank">Preview original</s-button>}</div>}
