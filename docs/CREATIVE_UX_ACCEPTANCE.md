@@ -4,8 +4,8 @@ Design principles: native Shopify chrome and action controls; custom visual surf
 
 ## Implementation scope
 - Overview: unified performance strip, actionable issues only and actual recent media.
-- Library: status tabs are the single status filter, selection mode, contextual bulk actions, editorial thumbnails, shared Shopify modal for source selection.
-- Import: one selected source at a time with existing upload, file and social workflows.
+- Library: status tabs are the single status filter, selection mode, contextual bulk actions, editorial thumbnails, on-demand muted native hover preview, shared Shopify modal for source selection.
+- Import: one selected source at a time with existing upload, file and social workflows; upload cancellation and status feedback.
 - Studio: dark media canvas, separated timing tools, selectable tagged product at playhead, no duplicate publish checkbox or save button. Native save bar and resource picker retained.
 - Widgets: layout / customize / add to store, all existing variants retained, real library covers, no fake video samples, existing Shopify theme editor placement.
 - Playlists: generated editable IDs for new records, existing IDs preserved, reorder controls and smart rules.
@@ -24,4 +24,4 @@ Design principles: native Shopify chrome and action controls; custom visual surf
 7. Verify production host build SHA matches merged main, Shopify app version published and storefront shows the new player.
 
 ## Explicit limitations
-Not a full Shopify App Window migration: separate iframe save-bar and resource picker remain host-specific acceptance work. Store-local schedule conversion, true rendered theme preview, native media hover playback and new admin visual browser harness are not implemented in this pass. No production runtime deployment mechanism or private deployment credentials added. Do not infer live acceptance from source changes or CI alone.
+Not a full Shopify App Window migration: separate iframe save-bar and resource picker remain host-specific acceptance work. Store-local schedule conversion, true rendered theme preview and new admin visual browser harness are not implemented in this pass. No production runtime deployment mechanism or private deployment credentials added. Do not infer live acceptance from source changes or CI alone.

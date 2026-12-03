@@ -23,8 +23,8 @@ export async function browseVideos(admin:Admin,params:URLSearchParams){
     if(videos.length||!pageInfo.hasNextPage||!pageInfo.endCursor)break;
     cursor=pageInfo.endCursor;
   }
-  const media=await mediaByIds(admin,videos.flatMap(v=>[v.thumbnail,v.fileId]));
-  return {q,status,platform,after:params.get("after"),pageInfo,videos:videos.map(v=>({...v,cover:safeCover(media.get(v.thumbnail)?.image?.url)||safeCover(media.get(v.fileId)?.preview?.image?.url)||v.socialCover}))};
+  const media=await mediaByIds(admin,videos.flatMap(v=>[v.thumbnail,v.fileId]),true);
+  return {q,status,platform,after:params.get("after"),pageInfo,videos:videos.map(v=>({...v,previewSrc:v.platform==="shopify"?media.get(v.fileId)?.sources?.filter(s=>s.mimeType==="video/mp4").map(s=>safeCover(s.url)).find(Boolean)||"":"",cover:safeCover(media.get(v.thumbnail)?.image?.url)||safeCover(media.get(v.fileId)?.preview?.image?.url)||v.socialCover}))};
 }
 export async function videoPreview(admin:Admin,v:Video){
   const media=await mediaByIds(admin,[v.fileId,v.thumbnail],true),file=media.get(v.fileId);
