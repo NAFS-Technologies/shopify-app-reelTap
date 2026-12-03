@@ -1,9 +1,11 @@
 import {reserveUsage} from "../reeltap/quota.server";
 import {randomUUID} from "node:crypto";
 import {presetHandle} from "../reeltap/ux.mjs";
-import {useState} from "react";
+import WidgetPreview from "../reeltap/WidgetPreview";
+import {createElement,useEffect,useState} from "react";
 import type {LoaderFunctionArgs,ActionFunctionArgs} from "react-router";
-import {useFetcher,useLoaderData} from "react-router";
+import {useFetcher,useLoaderData,useBlocker} from "react-router";
+import {useAppBridge} from "@shopify/app-bridge-react";
 import {authenticate} from "../shopify.server";
 import {requireActivePlan} from "../reeltap/pricing.server";
 import {browseVideos} from "../reeltap/library.server";
@@ -37,28 +39,33 @@ function LayoutArt({layout}:{layout:string}){
 }
 type BuilderProps={preset:Preset|null;videos:Awaited<ReturnType<typeof loader>>["videos"];playlists:Awaited<ReturnType<typeof loader>>["playlists"];suffix:string;links:{home:string|null;product:string|null;page:string|null};onClose:()=>void};
 function Builder({preset,videos,playlists,suffix,links,onClose}:BuilderProps){
- const f=useFetcher<typeof action>(),[title,setTitle]=useState(preset?.title||""),[handle,setHandle]=useState(preset?.handle||""),[s,setS]=useState<Settings>(preset?.settings||normalizeWidget({...widgetDefaults,inheritTheme:true})),[device,setDevice]=useState("mobile"),[confirm,setConfirm]=useState(false),[step,setStep]=useState(preset?2:0),[saved,setSaved]=useState(Boolean(preset)),[previous,setPrevious]=useState<typeof f.data>();
+ const f=useFetcher<typeof action>(),shopify=useAppBridge(),[title,setTitle]=useState(preset?.title||""),[handle,setHandle]=useState(preset?.handle||""),[s,setS]=useState<Settings>(preset?.settings||normalizeWidget({...widgetDefaults,inheritTheme:true})),[device,setDevice]=useState("mobile"),[confirm,setConfirm]=useState(false),[step,setStep]=useState(preset?2:0),[saved,setSaved]=useState(Boolean(preset)),[previous,setPrevious]=useState<typeof f.data>();
  const patch=<K extends keyof Settings>(key:K,value:Settings[K])=>setS(old=>({...old,[key]:value}));
- const [stableSuffix]=useState(suffix),[persisted,setPersisted]=useState(()=>preset?JSON.stringify([preset.title,preset.settings]):""),[submitted,setSubmitted]=useState<{handle:string;snapshot:string}|null>(null),[closeConfirm,setCloseConfirm]=useState(false),[copyResult,setCopyResult]=useState("");
+ const [stableSuffix]=useState(suffix),[persisted,setPersisted]=useState(()=>JSON.stringify([preset?.title||"",preset?.settings||normalizeWidget({...widgetDefaults,inheritTheme:true})])),[submitted,setSubmitted]=useState<{handle:string;snapshot:string}|null>(null),[closeConfirm,setCloseConfirm]=useState(false),[copyResult,setCopyResult]=useState("");
  const actualHandle=handle||presetHandle(title,stableSuffix),snapshot=JSON.stringify([title,s]),dirty=snapshot!==persisted;
  const ok=contrast(s.text,s.background)>=4.5,cols=Number(device==="mobile"?s.mobile:s.desktop),accentText=contrast(s.accent,"#ffffff")>=4.5?"#ffffff":"#000000";
  const preview=videos.filter(v=>!s.playlist||playlists.find(p=>p.handle===s.playlist)?.videos.includes(v.id));
- const shown=preview.length?preview:Array.from({length:6},(_,i)=>({id:"placeholder-"+i,title:"Sample video "+(i+1),cover:""}));
+ const selectedPlaylist=playlists.find(p=>p.handle===s.playlist);
+ const ordered=selectedPlaylist?[...preview].sort((a,b)=>selectedPlaylist.videos.indexOf(a.id)-selectedPlaylist.videos.indexOf(b.id)):preview;
+ const shown=ordered.length?ordered:Array.from({length:6},(_,i)=>({id:"placeholder-"+i,handle:"",title:"Sample video "+(i+1),cover:""}));
  const grid=["gallery","feed","reviews","look","pdp"].includes(s.layout),round=s.layout==="stories",hero=["hero","banner"].includes(s.layout),float=["floating","sticky"].includes(s.layout);
- const busy=f.state!=="idle";
+ const busy=f.state!=="idle",blocker=useBlocker(dirty&&!busy);
+ useEffect(()=>{void(dirty?shopify.saveBar.show("reeltap-widget-save"):shopify.saveBar.hide("reeltap-widget-save")).catch(()=>{});},[dirty,shopify]);
+ useEffect(()=>()=>{void shopify.saveBar.hide("reeltap-widget-save").catch(()=>{});},[shopify]);
+ useEffect(()=>{if(!dirty)return;const listener=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};window.addEventListener("beforeunload",listener);return()=>window.removeEventListener("beforeunload",listener);},[dirty]);
  if(!busy&&f.data&&f.data!==previous){setPrevious(f.data);if(!f.data.error&&f.data.message.startsWith("Preset saved")&&submitted){setSaved(true);setHandle(submitted.handle);setPersisted(submitted.snapshot);if(snapshot===submitted.snapshot)setStep(3);}setSubmitted(null);}
  const submit=()=>{setSubmitted({handle:actualHandle,snapshot});f.submit({intent:"save",title,handle:actualHandle,config:JSON.stringify(s),new:String(!saved)},{method:"POST"});};
  const close=()=>{if(dirty)setCloseConfirm(true);else onClose();};
  const playbackKeys=["autoplay","previews","showTitle","showCTA","autoNext","miniplayer","heroMotion"] as const;
  const advancedKeys=["experiment","prefetch","assisted"] as const;
  const checkboxLabels={autoplay:"Autoplay native videos",previews:"Muted card previews",showTitle:"Video titles",showCTA:"Shopping label",autoNext:"Advance after playback",miniplayer:"Allow mini-player",heroMotion:"Loop native hero video",experiment:"CTA experiment (consented sessions)",prefetch:"Preload next video's metadata",assisted:"Measure consented assisted checkouts"};
- return <s-section heading={preset?"Edit widget":"Create widget"}>
+ return <s-section heading={preset?"Edit widget":"Create widget"}>{createElement("ui-save-bar",{id:"reeltap-widget-save"},createElement("button",{variant:"primary",disabled:busy||!ok||!title.trim(),onClick:submit} as {variant:string;disabled:boolean;onClick:()=>void},"Save"),createElement("button",{disabled:busy,onClick:()=>setCloseConfirm(true)},"Discard"))}{blocker.state==="blocked"&&<s-banner tone="warning">Unsaved widget changes. <s-button onClick={()=>blocker.reset()}>Keep editing</s-button><s-button onClick={()=>{void shopify.saveBar.hide("reeltap-widget-save").catch(()=>{});blocker.proceed();}}>Discard and leave</s-button></s-banner>}
  <div className="rt-wizard-progress" aria-label="Widget creation steps">{["Layout","Content","Customize","Place"].map((label,i)=><button key={label} type="button" aria-current={step===i?"step":undefined} disabled={busy||(i===3&&(!saved||dirty))} onClick={()=>setStep(i)}><span>{i+1}</span>{label}</button>)}</div>
  <div className="rt-widget-studio">
  <section className="rt-widget-canvas" aria-label="Widget preview">
  <div className="rt-section-head"><h3>Preview</h3><div className="rt-toolbar">{["mobile","desktop"].map(d=><button key={d} type="button" className="rt-tab-button" aria-pressed={device===d} onClick={()=>setDevice(d)}>{d==="mobile"?"Mobile":"Desktop"}</button>)}</div></div>
  <div className="rt-device-frame" style={{maxWidth:device==="mobile"?360:s.maxWidth}}><div style={{padding:s.padding,background:s.inheritTheme?"#fff":s.background,color:s.inheritTheme?"#171717":s.text,overflow:"hidden"}}><h3>{s.heading}</h3>
- <div style={{display:grid?"grid":"flex",gridTemplateColumns:device==="mobile"?"repeat(2,minmax(0,1fr))":"repeat(4,minmax(0,1fr))",gap:s.gap,overflow:"hidden",justifyContent:float?"flex-end":"start"}}>{shown.slice(0,float?1:Math.min(s.limit,8)).map(v=><div key={v.id} style={{minWidth:0,flex:float?"0 0 92px":round?"0 0 72px":hero?"0 0 100%":grid?"auto":"0 0 calc((100% - "+((cols-1)*s.gap)+"px)/"+cols+")"}}><div className="rt-widget-poster" style={{aspectRatio:round?"1":hero?(device==="mobile"?"9/12":"16/9"):s.ratio,borderRadius:round?"50%":s.radius}}>{v.cover&&<img src={v.cover} alt=""/>}<span className="rt-preview-play" style={{background:s.accent,color:accentText}}>▶</span>{s.showCTA&&!round&&<span className="rt-preview-cta" style={{background:s.accent,color:accentText}}>Shop now</span>}</div>{s.showTitle&&<div className="rt-preview-caption">{v.title}</div>}</div>)}</div></div></div>
+ <div style={{display:grid?"grid":"flex",gridTemplateColumns:device==="mobile"?"repeat(2,minmax(0,1fr))":"repeat(4,minmax(0,1fr))",gap:s.gap,overflow:"hidden",justifyContent:float?"flex-end":"start"}}>{shown.slice(0,float?1:Math.min(s.limit,8)).map(v=><div key={v.id} style={{minWidth:0,flex:float?"0 0 92px":round?"0 0 72px":hero?"0 0 100%":grid?"auto":"0 0 calc((100% - "+((cols-1)*s.gap)+"px)/"+cols+")"}}>{v.handle?<WidgetPreview video={v.handle} title={v.title}><span className="rt-widget-poster" style={{aspectRatio:round?"1":hero?(device==="mobile"?"9/12":"16/9"):s.ratio,borderRadius:round?"50%":s.radius}}>{v.cover&&<img src={v.cover} alt=""/>}<span className="rt-preview-play" style={{background:s.accent,color:accentText}}>▶</span>{s.showCTA&&!round&&<span className="rt-preview-cta" style={{background:s.accent,color:accentText}}>Shop now</span>}</span></WidgetPreview>:<span className="rt-widget-poster" style={{aspectRatio:round?"1":hero?(device==="mobile"?"9/12":"16/9"):s.ratio,borderRadius:round?"50%":s.radius}}>{v.cover&&<img src={v.cover} alt=""/>}<span className="rt-preview-play" style={{background:s.accent,color:accentText}}>▶</span>{s.showCTA&&!round&&<span className="rt-preview-cta" style={{background:s.accent,color:accentText}}>Shop now</span>}</span>}{s.showTitle&&<div className="rt-preview-caption">{v.title}</div>}</div>)}</div></div></div>
  <p className="rt-muted">{preview.length?"Published covers from the available library batch.":"Sample cards — no published videos available for this selection."} Verify actual theme rendering in Shopify.</p>
  </section>
  <section className="rt-widget-inspector" aria-label="Widget settings">
@@ -80,7 +87,7 @@ function Builder({preset,videos,playlists,suffix,links,onClose}:BuilderProps){
 export default function Widgets(){
  const {presets,videos,playlists,home,product,page,suffix}=useLoaderData<typeof loader>(),[editing,setEditing]=useState<string|null>(null);
  const current=presets.items.find(p=>p.handle===editing);
- return <s-page heading="Widgets">{!editing&&<s-button slot="primary-action" variant="primary" onClick={()=>setEditing("new")}>Create widget</s-button>}
+ return <s-page heading="Widgets" inlineSize="large">{!editing&&<s-button slot="primary-action" variant="primary" onClick={()=>setEditing("new")}>Create widget</s-button>}
  {(editing==="new"||current)?<Builder key={editing} preset={current||null} videos={videos} playlists={playlists} suffix={suffix} links={{home,product,page}} onClose={()=>setEditing(null)}/>:<s-section heading="Your widgets">{presets.more&&<s-banner tone="info">Showing the first 50 presets.</s-banner>}{presets.items.length?<div className="rt-template-grid rt-widget-list">{presets.items.map(p=><button key={p.id} className="rt-template-tile" type="button" onClick={()=>setEditing(p.handle)}><LayoutArt layout={p.settings.layout}/><strong>{p.title}</strong><span>{labels[p.settings.layout]}</span></button>)}</div>:<div className="rt-empty"><h3>Create your first widget</h3><p>Choose a layout, select videos and preview your placement.</p><s-button variant="primary" onClick={()=>setEditing("new")}>Choose a template</s-button></div>}</s-section>}
  </s-page>;
 }

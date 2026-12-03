@@ -16,3 +16,22 @@ Acceptance:
 - Test all navigation routes, keyboard access, dirty-state and save failures, video dragging/keyboard trims, caption entry and raw VTT, all widget layouts, back/forward step changes and saved preset placement.
 - Test real themes and iPhone/Android desktop/mobile, 320px reflow, 200% zoom, screen-reader focus, variants, stock, cart success/failure, add/multi-add, consent withdrawal, iframe fallback, RTL and reduced motion.
 - Measure actual storefront CWV and rendering. This source release does not certify WCAG 2.2 AA or guarantee cross-theme compatibility. Do not claim live merchant validation until tested.
+
+## Follow-up audit
+
+The original UX release at 3050b5f passed offline/configuration, dependency-backed build and Chromium fixture jobs; the separate Shopify extension publication job also succeeded. The health check in that pipeline is not an application-host deployment or commit verification.
+
+Follow-up fixes:
+- Small-screen featured dock, compact accessible variant choices with a native select fallback for large option sets, actual submit targeting, sold-out states, selected prices, focus restoration and safe cart-count updates.
+- Cart results still update the cart but do not announce stale feedback in a newly opened video; added fixtures for delayed completion, 320px mobile and immersive desktop, using actual scoped extension styles and toolbar structure.
+- Visual caption drafts preserve partial input (including spaces and temporarily incomplete timestamps), block invalid saves and retain raw source editing. Short-video cues are bounded.
+- Saved publication status is distinguished from a local pending edit. Native save bar, route blockers and before-unload guard protect unsaved video/widget edits.
+- Widget cards support authenticated read-only native playback and tagged product preview; Shopify theme editor remains the actual storefront preview. New preset drafts retain stable handles. Full-width native app pages provide additional editing space.
+
+A separate Shopify App Window remains intentionally deferred until the real Shopify host can verify dirty-state protection and the resource picker. Shopify documents the full-screen App Window, but host-specific save-bar/close and nested picker behavior must be validated before making it the editor default.
+
+Runtime revision verification: when building the application Docker image, pass the exact checked-out full commit as build argument REELTAP_BUILD_SHA. The existing healthz body remains "ok"; it adds X-ReelTap-Revision only for a valid full SHA. Run node scripts/verify-runtime.mjs https://reeltap.stores.nafs.tech/healthz FULL_GIT_SHA after the host deployment. Missing or mismatched revision is a failed verification, not a reason to invent a deployment result. No host credential or deploy hook is added.
+
+Real store, iPhone Safari, Android, screen readers, 200% zoom and actual Web Vitals still require acceptance in the merchant environment.
+
+Dependency security: CI now reports production-only npm advisories separately. The prior install reported 24 total vulnerabilities (22 high, 2 moderate), which include the development dependency graph. The audit report is informational until actual affected packages and supported upgrades are reviewed; a green build is not a security audit pass.

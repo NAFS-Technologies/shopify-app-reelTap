@@ -63,23 +63,23 @@
           {% if entry.products.value.size != 1 %}<h3>{{ entry.title.value | escape }}</h3>{% endif %}
           {% for tagged in entry.products.value limit: 10 %}
             {% if tagged == blank %}{% continue %}{% endif %}
-            <div class="rt-product" data-rt-title="{{ tagged.title | escape }}" data-rt-price="{{ tagged.price | money | escape }}" data-rt-default="{{ tagged.has_only_default_variant }}" data-rt-product="gid://shopify/Product/{{ tagged.id }}">
+            <div class="rt-product" data-rt-title="{{ tagged.title | escape }}" data-rt-price="{{ tagged.price | money | escape }}" data-rt-default="{{ tagged.has_only_default_variant }}" data-rt-available="{{ tagged.available }}" data-rt-price-varies="{{ tagged.price_varies }}" data-rt-product="gid://shopify/Product/{{ tagged.id }}">
               <a href="{{ tagged.url }}" data-rt-product-link>
                 {% if tagged.featured_image %}
                   {{ tagged.featured_image | image_url: width: 320 | image_tag: loading: 'lazy', alt: '' }}
                 {% endif %}
-                <span><span class="rt-product-brand">{{ tagged.vendor | escape }}</span>{{ tagged.title | escape }}<small>{{ tagged.price | money }}{% if tagged.price_varies %} {{ 'reeltap.and_up' | t | escape }}{% endif %}</small></span>
+                <span><span class="rt-product-brand">{{ tagged.vendor | escape }}</span>{{ tagged.title | escape }}<small data-rt-product-price>{{ tagged.price | money }}{% if tagged.price_varies %} {{ 'reeltap.and_up' | t | escape }}{% endif %}</small></span>
               </a>
               <details class="rt-quick"><summary>{{ 'reeltap.product_details' | t | escape }}</summary><p>{{ tagged.description | strip_html | truncate: 300 | escape }}</p><a href="{{ tagged.url }}" data-rt-product-link>{{ 'reeltap.view_product' | t | escape }}</a></details>
               {% if tagged.variants.size >= 250 or tagged.requires_selling_plan %}
                 <a href="{{ tagged.url }}" data-rt-product-link>{{ 'reeltap.choose_options' | t | escape }}</a>
               {% else %}
-              <form data-rt-cart>
+              <form data-rt-cart data-rt-options>
                 {% if block.settings.shop_look and tagged.available and entry.products.value.size > 1 %}<label class="rt-include"><input type="checkbox" data-rt-include checked> {{ 'reeltap.include' | t | escape }}</label>{% endif %}
                 <label{% if tagged.has_only_default_variant %} hidden{% endif %}>{{ 'reeltap.option' | t | escape }}
                   <select name="id" required>
                     {% for variant in tagged.variants %}
-                      <option value="{{ variant.id }}" {% unless variant.available %}disabled{% endunless %} {% if variant.id == tagged.selected_or_first_available_variant.id %}selected{% endif %}>{{ variant.title | escape }} — {{ variant.price | money }}{% unless variant.available %} ({{ 'reeltap.sold_out' | t | escape }}){% endunless %}</option>
+                      <option data-rt-variant-title="{{ variant.title | escape }}" data-rt-variant-price="{{ variant.price | money | escape }}" value="{{ variant.id }}" {% unless variant.available %}disabled{% endunless %} {% if variant.id == tagged.selected_or_first_available_variant.id %}selected{% endif %}>{{ variant.title | escape }} — {{ variant.price | money }}{% unless variant.available %} ({{ 'reeltap.sold_out' | t | escape }}){% endunless %}</option>
                     {% endfor %}
                   </select>
                 </label>

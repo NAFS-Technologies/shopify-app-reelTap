@@ -32,7 +32,11 @@ jobs:
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
         with:
           node-version: 22
+          cache: npm
       - run: npm ci
+      - name: Report production dependency advisories
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
       - run: npm run setup
       - run: npm run typecheck
       - run: npm run lint

@@ -28,3 +28,14 @@ export function fitMedia(width,height,videoWidth,videoHeight){
  const scale=Math.min(width/videoWidth,height/videoHeight),w=videoWidth*scale,h=videoHeight*scale;
  return {x:(width-w)/2,y:(height-h)/2,width:w,height:h};
 }
+
+export function cueAtPlayhead(time,duration,product){
+ if(!Number.isFinite(time)||!Number.isFinite(duration)||duration<=0||!product)return null;
+ const endLimit=Math.min(3600,duration),start=Math.min(Math.max(0,Math.round(time*10)/10),Math.max(0,endLimit-.1));
+ if(endLimit<=start)return null;
+ return {product,start,end:Math.min(endLimit,start+5),x:50,y:40};
+}
+export function trimAtPlayhead(cue,time,duration,edge){
+ if(!Number.isFinite(time))return {...cue};
+ return moveCue(cue,time-cue[edge],duration,edge);
+}
