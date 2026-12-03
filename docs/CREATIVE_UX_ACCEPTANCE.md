@@ -9,7 +9,7 @@ Design principles: native Shopify chrome and action controls; custom visual surf
 - Studio: dark media canvas, separated timing tools, selectable tagged product at playhead, no duplicate publish checkbox or save button. Native save bar and resource picker retained.
 - Widgets: layout / customize / add to store, all existing variants retained, real library covers, no fake video samples, existing Shopify theme editor placement.
 - Playlists: generated editable IDs for new records, existing IDs preserved, reorder controls and smart rules.
-- Schedule: agenda and calendar, readable explicitly UTC dates. Store-local timezone conversion requires separate API and DST acceptance.
+- Schedule: agenda and calendar in the authoritative Shopify store time zone; UTC persistence and explicit validation of ambiguous/nonexistent daylight-saving times. When Shopify cannot report the zone, show existing schedules in UTC but block new scheduling.
 - Analytics: quieter period controls, commerce-first metrics with estimation caveats, separate reports/inbox/creator estimates views.
 - Settings: grouped destinations, shorter integration status, diagnostic controls disclosed.
 - Storefront: quieter toolbar and icon actions, product hierarchy, existing playback and commerce contracts, accessible hit areas and reduced-motion opt-out.
@@ -24,4 +24,4 @@ Design principles: native Shopify chrome and action controls; custom visual surf
 7. Verify production host build SHA matches merged main, Shopify app version published and storefront shows the new player.
 
 ## Explicit limitations
-Not a full Shopify App Window migration: separate iframe save-bar and resource picker remain host-specific acceptance work. Store-local schedule conversion, true rendered theme preview and new admin visual browser harness are not implemented in this pass. No production runtime deployment mechanism or private deployment credentials added. Do not infer live acceptance from source changes or CI alone.
+Not a full Shopify App Window migration: separate iframe save-bar and resource picker remain host-specific acceptance work. True rendered theme preview and new admin visual browser harness are not implemented in this pass. No production runtime deployment mechanism or private deployment credentials added. Do not infer live acceptance from source changes or CI alone.
