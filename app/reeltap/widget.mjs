@@ -18,3 +18,11 @@ export function normalizeWidget(input){
   return {heading:s.heading,layout:enumValue("layout",widgetLayouts),mobile:enumValue("mobile",["1.25","2","2.25","3.25","4"]),desktop:enumValue("desktop",["3.25","4","5.25","6","8"]),radius:number("radius",0,24),gap:number("gap",4,24),padding:number("padding",0,48),maxWidth:number("maxWidth",320,1920),ratio:enumValue("ratio",["9/16","3/4","1/1","16/9"]),accent,background,text,accentText:contrast(accent,"#ffffff")>=4.5?"#ffffff":"#000000",limit:number("limit",1,25),playlist:s.playlist,autoplay:bool("autoplay"),previews:bool("previews"),showTitle:bool("showTitle"),showCTA:bool("showCTA"),autoNext:bool("autoNext"),experiment:bool("experiment"),prefetch:bool("prefetch"),miniplayer:bool("miniplayer"),assisted:bool("assisted"),cartAdapter:enumValue("cartAdapter",["dawn","events","custom"]),heroMotion:bool("heroMotion"),inheritTheme:bool("inheritTheme")};
 }
 export function validPresetHandle(handle){return typeof handle==="string"&&handle.length<=64&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(handle);}
+
+export function validateWidgetDraft(title,handle,input){
+  try{
+    if(typeof title!=="string"||!title.trim()||title.trim().length>100||/[\r\n]/.test(title.trim()))throw new Error("Enter a widget name of up to 100 characters on one line.");
+    if(!validPresetHandle(handle))throw new Error("Use a lowercase preset handle with letters, numbers and hyphens.");
+    return {settings:normalizeWidget(input),error:""};
+  }catch(error){return {settings:null,error:error instanceof Error?error.message:"Invalid widget settings."};}
+}
