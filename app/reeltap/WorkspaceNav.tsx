@@ -1,6 +1,6 @@
 import {NavLink} from "react-router";
 const groups={
- videos:[["Library","/app/videos"],["Playlists","/app/playlists"],["Schedule","/app/campaigns"],["Submissions","/app/creators"]],
+ videos:[["Library","/app/videos"],["Playlists","/app/playlists"],["Schedule","/app/campaigns"],["Submissions","/app/creators"],["Coverage","/app/coverage"]],
  analytics:[["Overview","/app/analytics"],["Reports & inbox","/app/reports"]],
  settings:[["General","/app/settings"],["Connections","/app/integrations"],["System health","/app/health"],["Privacy","/app/privacy"],["Setup","/app/onboarding"],["Help","/app/help"]]
 };

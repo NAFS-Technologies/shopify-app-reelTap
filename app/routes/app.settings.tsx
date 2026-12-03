@@ -1,4 +1,4 @@
-import WorkspaceNav from "../reeltap/WorkspaceNav";
+
 import type {LoaderFunctionArgs} from "react-router";
 import {useLoaderData} from "react-router";
 import {authenticate} from "../shopify.server";
@@ -10,8 +10,8 @@ export async function loader({request}:LoaderFunctionArgs){
 }
 export default function Settings(){
   const {pricing,enforced,usage}=useLoaderData<typeof loader>();
-  return <s-page heading="Settings"><WorkspaceNav area="settings"/>
-    <s-section heading="General"><div className="rt-action-list">{[["Connected accounts","/app/integrations"],["System health","/app/health"],["Privacy requests","/app/privacy"],["Guided setup","/app/onboarding"],["Merchant help","/app/help"],["Storefront widgets","/app/additional"]].map(([title,href])=><a key={href} href={href}><span>{title}</span><span aria-hidden="true">›</span></a>)}</div></s-section><s-section heading="Plan and billing">
+  return <s-page heading="Settings">
+    <s-section heading="Your app"><div className="rt-settings-list">{[["Connected accounts","Import from social accounts","/app/integrations"],["Privacy & tracking","Manage customer data requests","/app/privacy"],["Storefront widgets","Manage video placements","/app/additional"],["Setup & support","Find help and setup guidance","/app/help"],["Guided setup","Review storefront setup","/app/onboarding"],["System status","Review synchronization and diagnostics","/app/health"]].map(([title,description,href])=><a key={href} href={href}><span><strong>{title}</strong><small>{description}</small></span><span aria-hidden="true">›</span></a>)}</div></s-section><s-section heading="Plan and billing">
       <s-paragraph>Manage your subscription securely through Shopify.</s-paragraph>
       <s-paragraph>{enforced?"Subscription enforcement is enabled for new paid operations.":"Subscription enforcement is disabled."}</s-paragraph>
       {pricing.status==="active"&&pricing.subscription&&<s-box padding="base" borderWidth="base" borderRadius="base"><s-badge tone="success">Active subscription</s-badge><s-paragraph>{pricing.subscription.items.map(i=>i.description||i.handle||"Plan").join(", ")}</s-paragraph><s-text>{pricing.subscription.billingPeriod==="ANNUAL"?"Annual":"Monthly"} billing{pricing.subscription.cancelAtEndOfCycle?" · Cancels at end of cycle":""}</s-text></s-box>}

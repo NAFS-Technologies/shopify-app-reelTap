@@ -44,3 +44,46 @@
 .rt-admin .rt-caption-row textarea{width:100%;box-sizing:border-box;display:block;margin-top:6px;padding:9px 12px;font:inherit;color:inherit;border:1px solid #8a8a8a;border-radius:7px;resize:vertical}.rt-admin .rt-caption-row textarea:focus-visible{outline:2px solid var(--rt-ui-focus);outline-offset:2px}.rt-admin .rt-widget-preview-trigger{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;color:inherit;text-align:start;font:inherit}.rt-admin .rt-widget-preview-trigger:focus-visible{outline-offset:3px}.rt-admin .rt-preview-media{display:grid;place-items:center;background:#171717;color:#fff;min-height:120px;border-radius:9px;overflow:hidden;margin-bottom:16px;padding:8px}.rt-admin .rt-preview-media video,.rt-admin .rt-preview-media img{max-width:100%;width:auto;max-height:52dvh;object-fit:contain;border-radius:5px}.rt-admin .rt-preview-media a{color:#fff}.rt-admin .rt-preview-product-list{padding-inline-start:20px;line-height:1.8}.rt-admin .rt-preview-dialog{max-width:calc(100vw - 32px)}
 
 .rt-admin .rt-studio-tools{display:flex;justify-content:flex-end;margin-block:8px}.rt-admin .rt-studio.rt-studio-focus{grid-template-columns:minmax(0,1fr)}.rt-admin .rt-studio-focus .rt-video-stage{width:min(100%,420px);max-height:65dvh}.rt-admin .rt-studio-focus .rt-timeline-tracks{max-width:100%;width:100%}
+
+/* Creative commerce surfaces: media provides the visual identity; Shopify owns ordinary chrome. */
+.rt-admin{--rt-ui-line:var(--s-color-border,#dedede);--rt-ui-muted:var(--s-color-text-secondary,#616161);--rt-ui-surface:var(--s-color-bg-surface,#fff)}
+.rt-admin .rt-kpis{gap:0;border-block:1px solid var(--rt-ui-line);grid-template-columns:repeat(4,minmax(0,1fr))}
+.rt-admin .rt-kpi{border:0;border-radius:0;background:transparent;padding:16px 12px;gap:5px}
+.rt-admin .rt-kpi:not(:last-child){border-inline-end:1px solid var(--rt-ui-line)}
+.rt-admin .rt-kpi strong{font-size:clamp(1.25rem,2vw,1.75rem);letter-spacing:-.035em;font-weight:650}
+.rt-admin .rt-section-head{margin-block:0 14px}
+.rt-admin .rt-action-list{border:0;border-radius:0}.rt-admin .rt-action-list a{padding-inline:0;min-height:44px}
+.rt-admin .rt-workspace-nav{padding:0 0 6px;margin-bottom:12px;gap:12px;scrollbar-width:thin}
+.rt-admin .rt-workspace-nav a,.rt-admin .rt-workspace-nav .rt-tab-button{border-radius:0;padding:9px 2px;min-height:40px;border-bottom:2px solid transparent}
+.rt-admin .rt-workspace-nav a[aria-current=page],.rt-admin .rt-workspace-nav .rt-tab-button[aria-pressed=true]{border-bottom-color:var(--rt-ui-primary);background:transparent;font-weight:650}
+.rt-admin .rt-library-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:24px 16px}
+.rt-admin .rt-video-card{border:0;background:transparent;border-radius:0;overflow:visible}
+.rt-admin .rt-video-card .rt-library-cover,.rt-admin .rt-recent-poster{border-radius:8px;aspect-ratio:9/12;position:relative;isolation:isolate}
+.rt-admin .rt-card-meta{padding:10px 0 0;gap:4px}
+.rt-admin .rt-video-title{display:flex;gap:6px;align-items:center;min-width:0}
+.rt-admin .rt-video-title a,.rt-admin .rt-recent-video{font-weight:600;text-decoration:none;color:var(--rt-ui-primary);overflow-wrap:anywhere}
+.rt-admin .rt-video-title a:hover,.rt-admin .rt-recent-video:hover strong{text-decoration:underline}
+.rt-admin .rt-card-status{font-size:.8rem;gap:8px}
+.rt-admin .rt-library-actions,.rt-admin .rt-import-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.rt-admin .rt-view-switch{display:flex;border:1px solid var(--rt-ui-line);border-radius:7px;padding:2px;gap:2px}
+.rt-admin .rt-view-switch .rt-tab-button{min-height:32px;padding:4px 12px}
+.rt-admin .rt-recent-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.rt-admin .rt-recent-video{display:grid;gap:6px;min-width:0}
+.rt-admin .rt-recent-poster{display:grid;place-items:center;overflow:hidden;background:#edeeed;font-size:.8rem;color:#616161;text-align:center}
+.rt-admin .rt-recent-poster img{width:100%;height:100%;object-fit:cover}
+.rt-admin .rt-recent-video strong{font-size:.875rem;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.rt-admin .rt-recent-video small,.rt-admin .rt-settings-list small,.rt-admin .rt-import-option small{display:block;font-size:.8rem;font-weight:400;color:var(--rt-ui-muted)}
+.rt-admin .rt-inline-links{display:flex;gap:16px;flex-wrap:wrap;margin-top:18px}.rt-admin .rt-empty-inline{padding:12px 0;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.rt-admin .rt-import-options,.rt-admin .rt-settings-list{display:grid}
+.rt-admin .rt-import-option,.rt-admin .rt-settings-list a{display:flex;align-items:center;gap:12px;min-height:56px;padding:14px 4px;border-bottom:1px solid var(--rt-ui-line);text-decoration:none;color:var(--rt-ui-primary)}
+.rt-admin .rt-import-option:last-child,.rt-admin .rt-settings-list a:last-child{border-bottom:0}
+.rt-admin .rt-import-option>span:nth-child(2),.rt-admin .rt-settings-list a>span:first-child{flex:1}
+.rt-admin .rt-import-symbol{display:grid;place-items:center;width:36px;height:36px;background:#edeeed;border-radius:7px;font-size:1.25rem}
+.rt-admin .rt-compact-disclosure summary{cursor:pointer;min-height:40px;display:list-item;line-height:40px}
+.rt-admin .rt-compact-disclosure .rt-toolbar{padding-block:6px}
+.rt-admin .rt-disclosure{border:0;border-top:1px solid var(--rt-ui-line);border-radius:0;padding:0;margin-block:4px}
+.rt-admin .rt-template-tile{padding:10px;border-radius:8px;text-align:start}
+.rt-admin .rt-template-tile[aria-pressed=true]{padding:9px}
+.rt-admin .rt-template-tile:hover,.rt-admin .rt-import-option:hover,.rt-admin .rt-settings-list a:hover{background:#f6f6f6}
+@media(max-width:640px){.rt-admin .rt-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.rt-admin .rt-kpi:nth-child(2){border-inline-end:0}.rt-admin .rt-kpi:nth-child(-n+2){border-bottom:1px solid var(--rt-ui-line)}.rt-admin .rt-library-grid,.rt-admin .rt-recent-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px}}
+@media(prefers-reduced-motion:no-preference){.rt-admin .rt-library-cover img,.rt-admin .rt-recent-poster img{transition:transform 180ms ease}.rt-admin .rt-library-cover:hover img,.rt-admin .rt-recent-video:hover img{transform:scale(1.025)}.rt-admin .rt-template-tile,.rt-admin .rt-import-option,.rt-admin .rt-settings-list a{transition:background-color 150ms ease}}

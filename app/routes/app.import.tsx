@@ -40,7 +40,7 @@ export default function ImportVideos(){
   const [links,setLinks]=useState(""),[file,setFile]=useState(""),[title,setTitle]=useState(""),[rights,setRights]=useState(false),[browse,setBrowse]=useState(false),[selectedTitle,setSelectedTitle]=useState(""),[mode,setMode]=useState(source);
   return <s-page heading="Add videos">
     <s-link slot="breadcrumb-actions" href="/app/videos">Video library</s-link>
-    <s-section><div className="rt-toolbar">{[["upload","Upload video"],["social","Instagram / TikTok"],["files","Shopify Files"]].map(([key,label])=><s-button key={key} variant={mode===key?"primary":"secondary"} onClick={()=>setMode(key)}>{label}</s-button>)}<s-link href="/app/integrations">Connected accounts</s-link></div></s-section>
+    <div className="rt-import-header"><s-text>{mode==="upload"?"Upload from device":mode==="social"?"Import from a link":"Choose from Shopify Files"}</s-text><details className="rt-compact-disclosure"><summary>Change source</summary><div className="rt-toolbar">{[["upload","Upload video"],["social","Instagram / TikTok"],["files","Shopify Files"]].filter(([key])=>key!==mode).map(([key,label])=><s-button key={key} onClick={()=>setMode(key)}>{label}</s-button>)}<s-link href="/app/integrations">Connected accounts</s-link></div></details></div>
     <div hidden={mode!=="upload"}><UploadVideo/></div>
     <div hidden={mode!=="social"}><s-section heading="Import social videos">
       <s-stack direction="block" gap="base">
