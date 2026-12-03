@@ -63,7 +63,7 @@
           {% if entry.products.value.size != 1 %}<h3>{{ entry.title.value | escape }}</h3>{% endif %}
           {% for tagged in entry.products.value limit: 10 %}
             {% if tagged == blank %}{% continue %}{% endif %}
-            <div class="rt-product" data-rt-product="gid://shopify/Product/{{ tagged.id }}">
+            <div class="rt-product" data-rt-title="{{ tagged.title | escape }}" data-rt-price="{{ tagged.price | money | escape }}" data-rt-default="{{ tagged.has_only_default_variant }}" data-rt-product="gid://shopify/Product/{{ tagged.id }}">
               <a href="{{ tagged.url }}" data-rt-product-link>
                 {% if tagged.featured_image %}
                   {{ tagged.featured_image | image_url: width: 320 | image_tag: loading: 'lazy', alt: '' }}
@@ -98,17 +98,19 @@
     {% endfor %}
   </div>
   {% if count > 0 %}
-    <dialog class="rt-dialog" aria-label="{{ 'reeltap.watch_shop' | t | escape }}">
+    <dialog class="rt-dialog rt-immersive" aria-label="{{ 'reeltap.watch_shop' | t | escape }}">
       <div class="rt-toolbar">
         <button type="button" data-rt-prev aria-label="{{ 'reeltap.previous' | t | escape }}">←</button>
         <span data-rt-position aria-live="polite"></span>
         <button type="button" data-rt-share aria-label="{{ 'reeltap.share' | t | escape }}">{{ 'reeltap.share' | t | escape }}</button>
         <button type="button" data-rt-next aria-label="{{ 'reeltap.next' | t | escape }}">→</button>
         {% if preset.miniplayer %}<button type="button" data-rt-minimize aria-label="{{ 'reeltap.minimize' | t | escape }}" hidden>−</button><button type="button" data-rt-restore aria-label="{{ 'reeltap.restore' | t | escape }}" hidden>↗</button>{% endif %}
-        <button type="button" data-rt-close aria-label="{{ 'reeltap.close' | t | escape }}">×</button>
+        <button type="button" class="rt-player-bag-button" data-rt-bag-toggle aria-expanded="false">{{ 'reeltap.bag' | t | escape }}</button><button type="button" data-rt-close aria-label="{{ 'reeltap.close' | t | escape }}">×</button>
       </div>
       <progress class="rt-progress" data-rt-progress max="100" value="0" aria-label="{{ 'reeltap.progress' | t | escape }}"></progress>
+      <button type="button" class="rt-shop-back" data-rt-shop-back hidden>{{ 'reeltap.back_to_video' | t | escape }}</button>
       <div data-rt-content class="rt-content"></div>
+      <div data-rt-dock class="rt-featured-dock" hidden><div data-rt-dock-info class="rt-featured-info"></div><div class="rt-dock-actions"><button type="button" data-rt-quick-add hidden>{{ 'reeltap.add' | t | escape }}</button><button type="button" data-rt-shop-toggle aria-expanded="false">{{ 'reeltap.shop_video' | t | escape }}</button></div></div>
       <details class="rt-bag"><summary>{{ 'reeltap.bag' | t | escape }}</summary><div data-rt-bag></div><a href="{{ routes.cart_url }}">{{ 'reeltap.view_cart' | t | escape }}</a></details>
       <div data-rt-status class="rt-status" role="status" aria-live="polite"></div>
     </dialog>

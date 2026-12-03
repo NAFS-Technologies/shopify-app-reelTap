@@ -36,13 +36,18 @@ window.Shopify={{routes:{{root:'/en/'}},customerPrivacy:{{analyticsProcessingAll
 </script></body></html>'''
 
 
-def run(browser, viewport, tracking=True):
+def run(browser, viewport, tracking=True, immersive=False):
     page = browser.new_page(viewport=viewport, reduced_motion='reduce', has_touch=viewport['width']<600)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     # All external requests are blocked; Shopify responses are simulated in page.
     page.route('**/*', lambda route: route.abort())
-    page.set_content(fixture(tracking))
+    markup=fixture(tracking)
+    if immersive:
+        markup=markup.replace('<dialog aria-label=', '<dialog class="rt-dialog rt-immersive" aria-label=').replace('<div data-rt-content></div>', '<button data-rt-shop-back hidden>Back to video</button><button data-rt-bag-toggle>Shopping bag</button><div data-rt-content class="rt-content"></div><div data-rt-dock hidden><div data-rt-dock-info></div><button data-rt-quick-add hidden>Add to cart</button><button data-rt-shop-toggle>Shop this video</button></div>')
+    page.set_content(markup)
+    if immersive:
+        page.add_style_tag(path=str(BASE / 'extensions/reeltap-theme/assets/reeltap.css'))
     page.evaluate("""() => {
       window.cartRequests=[];window.failNext=false;
       window.fetch=async(url,options)=>{
@@ -72,6 +77,13 @@ def run(browser, viewport, tracking=True):
     assert page.evaluate('document.documentElement.style.overflow') == ''
     page.get_by_role('button', name='Restore').click()
     assert dialog.evaluate('(d)=>d.open && !d.classList.contains("rt-minimized")')
+    if immersive and viewport['width'] < 750:
+        assert page.locator('dialog .rt-products').is_hidden()
+        page.locator('[data-rt-shop-toggle]').click()
+        assert page.locator('dialog .rt-products').is_visible()
+        page.locator('[data-rt-shop-back]').click()
+        assert page.locator('dialog .rt-products').is_hidden()
+        page.locator('[data-rt-shop-toggle]').click()
     page.locator('dialog select').first.select_option('102')
     page.get_by_role('button', name='Add first').click()
     page.wait_for_function('document.querySelector("[data-rt-status]").textContent.includes("Added to cart")')
@@ -127,5 +139,6 @@ if __name__ == '__main__':
             run(browser, {'width': 1280, 'height': 800})
             run(browser, {'width': 390, 'height': 844})
             run(browser, {'width': 390, 'height': 844}, tracking=False)
+            run(browser, {'width': 390, 'height': 844}, immersive=True)
         finally:
             browser.close()
