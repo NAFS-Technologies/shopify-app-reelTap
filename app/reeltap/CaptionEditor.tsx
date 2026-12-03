@@ -1,11 +1,15 @@
-import {parseCaptions} from "./timing.mjs";
-type Cue={start:number;end:number;text:string};
-function stamp(value:number){const ms=Math.round(Math.max(0,Math.min(3600,value))*1000);return String(Math.floor(ms/3600000)).padStart(2,"0")+":"+String(Math.floor(ms/60000)%60).padStart(2,"0")+":"+String(Math.floor(ms/1000)%60).padStart(2,"0")+"."+String(ms%1000).padStart(3,"0");}
-function serialize(cues:Cue[]){return cues.length?"WEBVTT\n\n"+cues.map(c=>stamp(c.start)+" --> "+stamp(c.end)+"\n"+c.text.replace(/[<>]/g,"").replace(/\n{2,}/g,"\n")).join("\n\n"):"";}
+import {useState} from "react";
+import {readCaptionRows,writeCaptionRows,captionDraftError} from "./caption-drafts.mjs";
+type Row={start:string;end:string;text:string};
+function draft(source:string){return {source,rows:readCaptionRows(source) as Row[]|null};}
 export default function CaptionEditor({value,onChange}:{value:string;onChange:(value:string)=>void}){
- let cues:Cue[]=[];let valid=true;try{cues=parseCaptions(value);}catch{valid=false;}
- const update=(index:number,patch:Partial<Cue>)=>onChange(serialize(cues.map((cue,i)=>i===index?{...cue,...patch}:cue)));
- const start=cues.length?Math.min(3599,cues[cues.length-1].end):0;
- return <s-stack gap="base">{valid?<><div className="rt-section-head"><h3>{cues.length} caption{cues.length===1?"":"s"}</h3><s-button disabled={cues.length>=300} onClick={()=>onChange(serialize([...cues,{start,end:Math.min(3600,start+3),text:"Caption"}]))}>Add caption</s-button></div>{cues.length===0&&<s-paragraph>Add a caption or import WebVTT below.</s-paragraph>}{cues.map((cue,i)=><div key={i} className="rt-caption-row"><div className="rt-numeric-fields"><label>Start (s)<input type="number" min={0} max={3599.9} step=".1" value={cue.start} onChange={e=>{const v=e.currentTarget.valueAsNumber;if(Number.isFinite(v)&&v>=0&&v<cue.end)update(i,{start:v});}}/></label><label>End (s)<input type="number" min={0.1} max={3600} step=".1" value={cue.end} onChange={e=>{const v=e.currentTarget.valueAsNumber;if(Number.isFinite(v)&&v>cue.start&&v<=3600)update(i,{end:v});}}/></label></div><s-text-area label={"Caption "+(i+1)} value={cue.text} onInput={e=>{const text=e.currentTarget.value.slice(0,500);if(text.trim())update(i,{text});}}/><s-button onClick={()=>onChange(serialize(cues.filter((_,j)=>j!==i)))}>Remove caption</s-button></div>)}</>:<s-banner tone="warning">Repair the WebVTT source below to return to visual caption editing.</s-banner>}
- <details className="rt-disclosure" open={!valid||undefined}><summary>WebVTT source</summary><s-text-area label="WebVTT" value={value} onInput={e=>onChange(e.currentTarget.value)}/></details></s-stack>;
+ const [state,setState]=useState(()=>draft(value));
+ if(value!==state.source)setState(draft(value));
+ const rows=state.rows,error=captionDraftError(value);
+ const apply=(next:Row[])=>{const source=writeCaptionRows(next);setState({source,rows:next});onChange(source);};
+ const update=(index:number,patch:Partial<Row>)=>{if(rows)apply(rows.map((row,i)=>i===index?{...row,...patch}:row));};
+ const end=rows?.length?Number(rows[rows.length-1].end):0,start=Number.isFinite(end)?Math.min(3599,Math.max(0,end)):0;
+ return <s-stack gap="base">{rows!==null?<><div className="rt-section-head"><h3>{rows.length} caption{rows.length===1?"":"s"}</h3><s-button disabled={rows.length>=300} onClick={()=>apply([...rows,{start:String(start),end:String(Math.min(3600,start+3)),text:""}])}>Add caption</s-button></div>{rows.length===0&&<s-paragraph>Add a caption or paste WebVTT below.</s-paragraph>}{rows.map((row,i)=><div key={i} className="rt-caption-row"><div className="rt-numeric-fields"><label>Start (seconds)<input type="text" inputMode="decimal" value={row.start} onChange={e=>update(i,{start:e.currentTarget.value})}/></label><label>End (seconds)<input type="text" inputMode="decimal" value={row.end} onChange={e=>update(i,{end:e.currentTarget.value})}/></label></div><label>Caption {i+1}<textarea rows={3} maxLength={500} value={row.text} onChange={e=>update(i,{text:e.currentTarget.value})}/></label><s-button onClick={()=>apply(rows.filter((_,j)=>j!==i))}>Remove caption</s-button></div>)}</>:<s-paragraph>Repair the WebVTT source to return to visual editing.</s-paragraph>}
+ {error&&<s-banner tone="warning">{error} Finish editing before saving.</s-banner>}
+ <details className="rt-disclosure" open={rows===null||undefined}><summary>WebVTT source</summary><s-text-area label="WebVTT" value={value} onInput={e=>{const source=e.currentTarget.value;setState(draft(source));onChange(source);}}/></details></s-stack>;
 }
