@@ -15,7 +15,7 @@ Design principles: native Shopify chrome and action controls; custom visual surf
 - Storefront: quieter toolbar and icon actions, product hierarchy, existing playback and commerce contracts, accessible hit areas and reduced-motion opt-out.
 
 ## Mandatory release acceptance
-1. Offline validation, dependency audit, typecheck, lint and build; Chromium and WebKit fixture regression.
+1. Offline validation, dependency audit, typecheck, lint and build; Chromium and WebKit fixture regression, including actual standalone React widget canvas and gallery components at 320/390/768/1024/1440px.
 2. Real Shopify host: open shared import modal from Overview and Library; navigation, cancel and focus restoration. Test all import sources, success and failures.
 3. Video edit: publish/unpublish, save/discard, select tagged product, move cue, captions, covers, resource picker, narrow/mobile and keyboard. Confirm native save-bar visibility.
 4. Widgets: every layout family and variant; new/existing saved settings, previews, theme editor placement, no unsaved data loss.
@@ -24,4 +24,4 @@ Design principles: native Shopify chrome and action controls; custom visual surf
 7. Verify production host build SHA matches merged main, Shopify app version published and storefront shows the new player.
 
 ## Explicit limitations
-Not a full Shopify App Window migration: separate iframe save-bar and resource picker remain host-specific acceptance work. The widget canvas uses the shipped CSS and real content, but cannot render merchant Liquid/theme context, live cart or provider embeds. The Shopify theme editor remains the source of truth. A full authenticated admin visual browser harness is not implemented in this pass. No production runtime deployment mechanism or private deployment credentials added. Do not infer live acceptance from source changes or CI alone.
+Not a full Shopify App Window migration: separate iframe save-bar and resource picker remain host-specific acceptance work. The widget canvas uses the shipped CSS and real content, but cannot render merchant Liquid/theme context, live cart or provider embeds. The Shopify theme editor remains the source of truth. The standalone admin fixture exercises actual components and shared styles, not authenticated Shopify host chrome or live merchant data. No production runtime deployment mechanism or private deployment credentials added. Do not infer live acceptance from source changes or CI alone.
