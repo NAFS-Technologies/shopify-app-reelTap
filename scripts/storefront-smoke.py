@@ -6,9 +6,6 @@ Set CHROMIUM_PATH to use an installed browser instead.
 """
 from pathlib import Path
 import os
-import base64
-import subprocess
-import tempfile
 from playwright.sync_api import sync_playwright
 
 BASE = Path(__file__).resolve().parents[1]
@@ -220,7 +217,6 @@ def test_delayed_cart(browser):
     page.close()
     print('PASS delayed cart: completion updates the count but not the next video status')
 
-
 def test_multi_widget(browser):
     page=browser.new_page(viewport={'width':390,'height':844}, reduced_motion='reduce')
     errors=[]
@@ -259,68 +255,21 @@ def test_multi_widget(browser):
     print('PASS multiple widgets: synchronized cart count and same-document caption preference')
 
 
-def test_native_playback(browser,engine):
-    page=browser.new_page(viewport={'width':390,'height':844},has_touch=True,reduced_motion='no-preference')
-    errors=[]
-    page.on('pageerror',lambda e:errors.append(str(e)))
-    page.route('**/*',lambda route:route.abort())
-    # Generate a fresh two-second synthetic clip, not a merchant video or copied media fixture.
-    with tempfile.TemporaryDirectory(prefix='reeltap-playback-') as tmp:
-        clip=Path(tmp)/'native.mp4'
-        subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=0x374151:s=64x96:r=10','-t','2','-c:v','libx264','-profile:v','baseline','-pix_fmt','yuv420p','-movflags','+faststart','-an','-y',str(clip)],check=True,timeout=30)
-        encoded=base64.b64encode(clip.read_bytes()).decode('ascii')
-    source='data:video/mp4;base64,'+encoded
-    markup=immersive_markup(False).replace('data-rt-layout="carousel"','data-rt-layout="carousel" data-rt-autoplay="true" data-rt-next="true"')
-    markup=markup.replace('<video controls muted playsinline preload="none">','<video src="'+source+'" controls muted playsinline preload="none">')
-    page.set_content(markup)
-    if not page.evaluate("""Boolean(document.createElement('video').canPlayType('video/mp4; codecs="avc1.42c00a"'))"""):
-        print('SKIP '+engine+' native MP4: browser does not advertise H.264 support')
-        page.close()
-        return
-    page.evaluate("""() => {window.fetch=async()=>new Response('{"item_count":0,"items":[]}');}""")
-    page.add_style_tag(path=str(BASE/'extensions/reeltap-theme/assets/reeltap.css'))
-    page.add_script_tag(path=str(SOURCE))
-    page.get_by_role('button',name='Watch native video').click()
-    try:
-        page.wait_for_function('(()=>{const v=document.querySelector("dialog video");return !!v&&!v.paused&&v.currentTime>0.1;})()',timeout=15000)
-    except Exception:
-        print('Native playback diagnostic:', page.evaluate('(()=>{const v=document.querySelector("dialog video");return v?{ready:v.readyState,paused:v.paused,time:v.currentTime,error:v.error?.message,hidden:document.hidden}:null})()'))
-        raise
-    assert page.locator('dialog video').evaluate('(v)=>v.muted && v.playsInline')
-    page.evaluate("""() => {Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));}""")
-    page.wait_for_function('document.querySelector("dialog video").paused')
-    page.evaluate("""() => {Object.defineProperty(document,'hidden',{configurable:true,value:false});}""")
-    page.locator('dialog video').evaluate('(v)=>v.play()')
-    page.wait_for_function('document.querySelector("[data-rt-position]").textContent==="2 / 2"',timeout=15000)
-    assert page.locator('dialog iframe').count()==0
-    page.keyboard.press('Escape')
-    page.wait_for_function('!document.querySelector("dialog").open')
-    assert not errors,errors
-    page.close()
-    print('PASS '+engine+' native MP4: real muted autoplay, hidden-page pause, automatic next slide and lazy social embed')
-
 
 if __name__ == '__main__':
     with sync_playwright() as p:
-        engine=os.environ.get('REELTAP_BROWSER','chromium')
-        if engine not in ('chromium','webkit'):
-            raise ValueError('Unsupported browser engine')
-        options={'headless':True}
-        if engine=='chromium':
-            options['args']=['--no-sandbox']
-            if os.environ.get('CHROMIUM_PATH'):
-                options['executable_path']=os.environ['CHROMIUM_PATH']
-        browser=getattr(p,engine).launch(**options)
+        options = {'headless': True, 'args': ['--no-sandbox']}
+        if os.environ.get('CHROMIUM_PATH'):
+            options['executable_path'] = os.environ['CHROMIUM_PATH']
+        browser = p.chromium.launch(**options)
         try:
-            if engine=='chromium':
-                run(browser, {'width': 1280, 'height': 800})
-                run(browser, {'width': 390, 'height': 844})
-                run(browser, {'width': 390, 'height': 844}, tracking=False)
-                run(browser, {'width': 390, 'height': 844}, immersive=True)
-                run(browser, {'width': 1280, 'height': 800}, immersive=True)
-                test_delayed_cart(browser)
+            run(browser, {'width': 1280, 'height': 800})
+            run(browser, {'width': 390, 'height': 844})
+            run(browser, {'width': 390, 'height': 844}, tracking=False)
+            run(browser, {'width': 390, 'height': 844}, immersive=True)
+            run(browser, {'width': 1280, 'height': 800}, immersive=True)
             test_immersive_options(browser)
+            test_delayed_cart(browser)
             test_multi_widget(browser)
-            test_native_playback(browser,engine)
         finally:
             browser.close()

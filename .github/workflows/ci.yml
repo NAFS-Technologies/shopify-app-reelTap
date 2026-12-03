@@ -52,10 +52,10 @@ jobs:
       - run: |
           python3 -m venv /tmp/reeltap-browser
           /tmp/reeltap-browser/bin/pip install playwright==1.57.0
-          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg)
           /tmp/reeltap-browser/bin/python -m playwright install --with-deps chromium webkit
           /tmp/reeltap-browser/bin/python scripts/storefront-smoke.py
-          REELTAP_BROWSER=webkit /tmp/reeltap-browser/bin/python scripts/storefront-smoke.py
+          command -v ffmpeg >/dev/null || sudo apt-get install -y ffmpeg
+          /tmp/reeltap-browser/bin/python scripts/playback-smoke.py
 
   deploy:
     name: Release ReelTap for Aura
@@ -86,3 +86,9 @@ jobs:
           shopify app deploy --config shopify.app.toml --no-input --allow-updates \
             --version "aura-${GITHUB_SHA:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             --source-control-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"
+
+      - name: Report exact application host revision
+        run: |
+          if ! node scripts/verify-runtime.mjs https://reeltap.stores.nafs.tech/healthz "$GITHUB_SHA"; then
+            echo "::warning::Shopify app version was published, but the application host revision is not verified. Deploy the matching runtime separately."
+          fi

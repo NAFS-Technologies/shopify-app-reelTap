@@ -1,4 +1,4 @@
-import {gql,listVideos,videoView,type Admin,videoEntriesByIds} from "./shopify-content.server";
+import {gql,listVideos,videoView,playlistVideos,type Admin} from "./shopify-content.server";
 import {libraryQuery,matchesVideo,searchValue,shopifyQuoted,safeCover} from "./library.mjs";
 type Video=ReturnType<typeof videoView>;
 type Media={id:string;__typename:string;alt?:string|null;fileStatus?:string;filename?:string;preview?:{image?:{url:string}|null}|null;image?:{url:string}|null;sources?:{url:string;mimeType:string}[];duration?:number};
@@ -37,9 +37,7 @@ export async function browseFiles(admin:Admin,params:URLSearchParams){
   return {q,pageInfo:r.files.pageInfo,files:r.files.nodes.filter(x=>x.fileStatus==="READY"&&x.__typename===(kind==="IMAGE"?"MediaImage":"Video")).map(x=>({id:x.id,title:x.alt||x.filename||x.id.split("/").pop()||"File",cover:safeCover(x.image?.url||x.preview?.image?.url)}))};
 }
 
-export async function previewVideosByIds(admin:Admin,ids:string[]){
-  const entries=await videoEntriesByIds(admin,ids);
-  const videos=entries.map(videoView).filter(v=>v.published);
-  const media=await mediaByIds(admin,videos.flatMap(v=>[v.thumbnail,v.fileId]));
-  return videos.map(v=>({...v,cover:safeCover(media.get(v.thumbnail)?.image?.url)||safeCover(media.get(v.fileId)?.preview?.image?.url)||safeCover(v.socialCover)}));
+export async function playlistPreview(admin:Admin,handle:string){
+  const videos=await playlistVideos(admin,handle),media=await mediaByIds(admin,videos.flatMap(v=>[v.thumbnail,v.fileId]));
+  return videos.map(v=>({id:v.id,handle:v.handle,title:v.title,cover:safeCover(media.get(v.thumbnail)?.image?.url)||safeCover(media.get(v.fileId)?.preview?.image?.url)||v.socialCover}));
 }
