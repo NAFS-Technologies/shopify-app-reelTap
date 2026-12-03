@@ -35,3 +35,12 @@ Runtime revision verification: when building the application Docker image, pass 
 Real store, iPhone Safari, Android, screen readers, 200% zoom and actual Web Vitals still require acceptance in the merchant environment.
 
 Dependency security: CI now reports production-only npm advisories separately. The prior install reported 24 total vulnerabilities (22 high, 2 moderate), which include the development dependency graph. The audit report is informational until actual affected packages and supported upgrades are reviewed; a green build is not a security audit pass.
+
+## Acceptance follow-up
+
+- Resolve published playlist preview by its saved Shopify reference IDs in stored order, rather than guessing from the first library batch. Distinguish loading, empty and failed requests.
+- Include preset handles in dirty-state comparison; persist normalized settings after save. Protect active saves against navigation. Add an in-app focus mode that expands the native preview without destroying editor state. Read-only widget playback now includes saved captions.
+- Re-evaluate privacy-dependent UI when the Shopify consent API finishes loading, without fabricating a consent event. Native and TikTok autoplay do not start while the document is hidden.
+- CI exercises actual locally generated video in Chromium and WebKit, in addition to the original commerce fixtures. These are browser emulations, not a physical iPhone, Android Chrome or real Shopify theme test.
+- Report exact application-host build revision separately after Shopify publication. This does not deploy the application host and does not label an unverified runtime as current.
+- Shopify's App Window currently uses a separate iframe with different save-bar handling. Keep the existing native editor and focus mode until host-specific close protection and nested resource pickers can be tested. Reference: https://shopify.dev/docs/api/app-home/latest/app-bridge-web-components/app-window and https://shopify.dev/docs/api/app-home/latest/app-bridge-web-components/save-bar.

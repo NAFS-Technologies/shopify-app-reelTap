@@ -19,7 +19,7 @@
     if(privacyRequested||window.Shopify?.customerPrivacy)return;
     if(typeof window.Shopify?.loadFeatures!=="function")return;
     privacyRequested=true;
-    try{window.Shopify.loadFeatures([{name:"consent-tracking-api",version:"1.0"}],error=>{if(error)privacyRequested=false;});}catch{privacyRequested=false;}
+    try{window.Shopify.loadFeatures([{name:"consent-tracking-api",version:"1.0"}],error=>{if(error)privacyRequested=false;else document.dispatchEvent(new Event("reeltap:privacy-ready"));});}catch{privacyRequested=false;}
   }
   function setup(root) {
     if (root.dataset.rtReady) return;
@@ -44,7 +44,7 @@
     const releasePrefetch=()=>{if(preloaded){preloaded.removeAttribute("src");preloaded.load();preloaded=null;}};
     function prefetch(i){releasePrefetch();if(root.dataset.rtPrefetch!=="true"||reduced()||document.hidden||navigator.connection?.saveData||["slow-2g","2g"].includes(navigator.connection?.effectiveType)||!slides[i+1])return;const video=slides[i+1].content.querySelector("video"),sources=[video?.getAttribute("src"),...Array.from(video?.querySelectorAll("source")||[]).filter(s=>s.type==="video/mp4").map(s=>s.getAttribute("src"))];const src=sources.find(v=>v&&v.startsWith("https://cdn.shopify.com/"));if(!src)return;preloaded=document.createElement("video");preloaded.preload="metadata";preloaded.muted=true;preloaded.src=src;preloaded.load();}
     function setMini(value){mini=value;dialog.classList.toggle("rt-minimized",value);if(minimize)minimize.hidden=value||!content.querySelector("video");if(restore)restore.hidden=!value;syncShopping();}
-    function toggleMini(value){if(!dialog.open||!content.querySelector("video")||value===mini)return;const playing=content.querySelector("video"),wasPlaying=!playing.paused;dialog.close();setMini(value);if(value){dialog.show();document.documentElement.style.overflow=savedOverflow;restore?.focus();}else{savedOverflow=document.documentElement.style.overflow;dialog.showModal();document.documentElement.style.overflow="hidden";minimize?.focus();}if(wasPlaying&&!reduced())playing.play().catch(()=>{});}
+    function toggleMini(value){if(!dialog.open||!content.querySelector("video")||value===mini)return;const playing=content.querySelector("video"),wasPlaying=!playing.paused;dialog.close();setMini(value);if(value){dialog.show();document.documentElement.style.overflow=savedOverflow;restore?.focus();}else{savedOverflow=document.documentElement.style.overflow;dialog.showModal();document.documentElement.style.overflow="hidden";minimize?.focus();}if(wasPlaying&&!document.hidden&&!reduced())playing.play().catch(()=>{});}
     const progress=dialog.querySelector("[data-rt-progress]"),bag=dialog.querySelector(".rt-bag"),bagBody=dialog.querySelector("[data-rt-bag]");
     const cartRoot=()=>window.Shopify?.routes?.root||"/";
     const cartRequest=async()=>{const r=await fetch(cartRoot()+"cart.js",{headers:{Accept:"application/json"}});if(!r.ok)throw new Error("Cart unavailable");return r.json();};
@@ -193,8 +193,8 @@
     }
     assignExperiment();
     const consentExperiment=()=>{if(!permission("attribution"))try{sessionStorage.removeItem("reeltap:assist:v1");}catch{}if(permission("attribution")){assignExperiment();return;}if(experiment){experiment=null;widget=baseWidget;exposed=false;converted=false;try{sessionStorage.removeItem(experimentKey);}catch{}root.querySelectorAll("[data-rt-card-cta]").forEach(el=>{el.textContent=t("shop_now","Shop now");});}};
-    document.addEventListener("visitorConsentCollected",consentExperiment);
-    root.addEventListener("reeltap:dispose",()=>document.removeEventListener("visitorConsentCollected",consentExperiment),{once:true});
+    document.addEventListener("visitorConsentCollected",consentExperiment);document.addEventListener("reeltap:privacy-ready",consentExperiment);
+    root.addEventListener("reeltap:dispose",()=>{document.removeEventListener("visitorConsentCollected",consentExperiment);document.removeEventListener("reeltap:privacy-ready",consentExperiment);},{once:true});
 
     if(tracking||recent||root.querySelector("[data-rt-social-cover]")||root.dataset.rtLayout==="hero")loadPrivacy();
     // Load the preferences API for history only; do not store anything without permission.
@@ -202,7 +202,7 @@
     const showSocialCovers=()=>{if(!permission("attribution"))return;root.querySelectorAll("[data-rt-social-cover]").forEach(el=>{if(el.firstChild)return;const src=el.dataset.rtSocialCover;if(!src)return;const img=document.createElement("img");img.src=src;img.alt="";img.loading="lazy";img.referrerPolicy="no-referrer";el.append(img);});};
     showSocialCovers();
     const updateCovers=()=>{if(permission("attribution"))showSocialCovers();else root.querySelectorAll("[data-rt-social-cover]").forEach(el=>el.replaceChildren());};
-    document.addEventListener("visitorConsentCollected",updateCovers);root.addEventListener("reeltap:dispose",()=>document.removeEventListener("visitorConsentCollected",updateCovers),{once:true});
+    document.addEventListener("visitorConsentCollected",updateCovers);document.addEventListener("reeltap:privacy-ready",updateCovers);root.addEventListener("reeltap:dispose",()=>{document.removeEventListener("visitorConsentCollected",updateCovers);document.removeEventListener("reeltap:privacy-ready",updateCovers);},{once:true});
     const emit = (kind,video=slides[index]?.dataset.rtVideo,amount=1) => {
       try { if(tracking&&permission("analytics")&&widget&&video)Promise.resolve(window.Shopify?.analytics?.publish("reeltap:interaction",{kind,video,widget,amount})).catch(()=>{}); } catch { /* non-blocking */ }
     };
@@ -279,12 +279,12 @@
         video.addEventListener("timeupdate",()=>{const diff=video.currentTime-last;if(!video.paused&&diff>0&&diff<2)seconds+=diff;last=video.currentTime;if(!completed&&video.duration>0&&video.currentTime>=video.duration*.95){emit("complete",videoId);completed=true;}if(seconds>=30){emit("watch",videoId,Math.floor(seconds));seconds=0;}});
         flushWatch=()=>{if(seconds>=1)emit("watch",videoId,Math.min(300,Math.floor(seconds)));seconds=0;};
         video.addEventListener("ended",()=>{
-          if(reduced()||index!==i||!dialog.open)return;
+          if(reduced()||document.hidden||index!==i||!dialog.open)return;
           const autoNext=!mini&&!adding&&!shopping&&!bag?.open&&(root.dataset.rtLayout==="feed"||root.dataset.rtNext==="true")&&(i<slides.length-1||pageLink("next"));
           if(autoNext){navigate(i+1);return;}
           if(root.dataset.rtAutoplay!=="false"){video.currentTime=0;video.play().catch(()=>{});}
         });
-        if(!reduced()&&root.dataset.rtAutoplay!=="false"){video.muted=mutedPreference;video.playsInline=true;video.play().catch(()=>{if(!video.isConnected||!dialog.open||document.hidden)return;video.muted=true;video.play().catch(()=>{});});}
+        if(!document.hidden&&!reduced()&&root.dataset.rtAutoplay!=="false"){video.muted=mutedPreference;video.playsInline=true;video.play().catch(()=>{if(!video.isConnected||!dialog.open||document.hidden)return;video.muted=true;video.play().catch(()=>{});});}
       }
     }
     async function navigate(i){
@@ -355,6 +355,7 @@
         addItems(items,target);
       } else if (target.hasAttribute("data-rt-load")) {
         const holder = target.closest(".rt-social");
+        if(!holder||!dialog.open)return;
         const id = holder.dataset.rtId, provider = holder.dataset.rtPlatform;
         let src;
         if (provider === "instagram" && /^[A-Za-z0-9_-]{3,64}$/.test(id)) src = "https://www.instagram.com/reel/" + id + "/embed/";
@@ -369,7 +370,7 @@
           const message=e=>{
             if(e.origin!==origin||e.source!==iframe.contentWindow||!e.data||e.data["x-tiktok-player"]!==true)return;
             const {type,value}=e.data;
-            if(type==="onPlayerReady"){if(!reduced()&&root.dataset.rtAutoplay!=="false"){send("mute");send("play");}}
+            if(type==="onPlayerReady"){if(dialog.open&&!document.hidden&&!reduced()&&root.dataset.rtAutoplay!=="false"){send("mute");send("play");}}
             else if(type==="onStateChange"){playing=value===1;if(playing&&!started){started=true;emit("play",videoId);}if(value===0&&!complete){complete=true;emit("complete",videoId);if(progress)progress.value=100;}}
             else if(type==="onCurrentTime"&&Number.isFinite(value?.currentTime)){const diff=value.currentTime-last;if(playing&&diff>0&&diff<2)seconds+=diff;last=value.currentTime;if(progress&&Number.isFinite(value.duration)&&value.duration>0)progress.value=100*value.currentTime/value.duration;if(seconds>=30){emit("watch",videoId,Math.floor(seconds));seconds=0;}}
             else if(type==="onPlayerError")status.textContent=t("social_error","TikTok could not play this video. Use the original video link.");
@@ -428,10 +429,10 @@
       root.hidden=slides.length===0&&!window.Shopify?.designMode;
     }
     const historyConsent=()=>{if(!preferencesAllowed())try{sessionStorage.removeItem(recentKey);}catch{}refreshRecent();};
-    document.addEventListener("visitorConsentCollected",historyConsent);
+    document.addEventListener("visitorConsentCollected",historyConsent);document.addEventListener("reeltap:privacy-ready",historyConsent);
     document.addEventListener("reeltap:recent-changed",refreshRecent);
     dialog.addEventListener("close",refreshRecent);
-    root.addEventListener("reeltap:dispose",()=>{document.removeEventListener("visitorConsentCollected",historyConsent);document.removeEventListener("reeltap:recent-changed",refreshRecent);},{once:true});
+    root.addEventListener("reeltap:dispose",()=>{document.removeEventListener("visitorConsentCollected",historyConsent);document.removeEventListener("reeltap:privacy-ready",historyConsent);document.removeEventListener("reeltap:recent-changed",refreshRecent);},{once:true});
     refreshRecent();
     root.addEventListener("reeltap:pause-prefetch",releasePrefetch);
     root.addEventListener("reeltap:dispose", () => {pageRequest?.abort(); if(dialog.open) dialog.close(); });
