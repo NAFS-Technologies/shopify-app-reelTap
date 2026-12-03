@@ -2,23 +2,22 @@ import {reserveUsage} from "../reeltap/quota.server";
 import {randomUUID} from "node:crypto";
 import {presetHandle} from "../reeltap/ux.mjs";
 import WidgetPreview from "../reeltap/WidgetPreview";
-import {createElement,useEffect,useState} from "react";
+import {createElement,useEffect,useRef,useState} from "react";
 import type {LoaderFunctionArgs,ActionFunctionArgs} from "react-router";
 import {useFetcher,useLoaderData,useBlocker} from "react-router";
 import {useAppBridge} from "@shopify/app-bridge-react";
 import {authenticate} from "../shopify.server";
 import {requireActivePlan} from "../reeltap/pricing.server";
-import {browseVideos,previewVideosByIds} from "../reeltap/library.server";
+import {browseVideos} from "../reeltap/library.server";
 import {listWidgets,saveWidget,removeWidget} from "../reeltap/widget.server";
 import {listPlaylists,playlistView} from "../reeltap/shopify-content.server";
 import {widgetDefaults,widgetLayouts,normalizeWidget,contrast} from "../reeltap/widget.mjs";
 export async function loader({request}:LoaderFunctionArgs){
   const {admin,session}=await authenticate.admin(request),key=process.env.SHOPIFY_API_KEY;
   const [presets,videos,playlists]=await Promise.all([listWidgets(admin),browseVideos(admin,new URLSearchParams({status:"published"})),listPlaylists(admin)]);
-  const lists=playlists.nodes.map(playlistView),previewIds=[...new Set(lists.flatMap(p=>p.videos.slice(0,8)))].slice(0,400);
-  const playlistVideos=await previewVideosByIds(admin,previewIds);
+  const lists=playlists.nodes.map(playlistView);
   const editor=(template:string)=>key?"https://"+session.shop+"/admin/themes/current/editor?template="+template+"&addAppBlockId="+encodeURIComponent(key+"/watch-shop")+"&target=newAppsSection":null;
-  return {suffix:randomUUID().slice(0,8),presets,videos:videos.videos.slice(0,8),playlistVideos,playlists:lists,home:editor("index"),product:editor("product"),page:editor("page")};
+  return {suffix:randomUUID().slice(0,8),presets,videos:videos.videos.slice(0,8),playlists:lists,home:editor("index"),product:editor("product"),page:editor("page")};
 }
 export async function action({request}:ActionFunctionArgs){
   const {admin,session}=await authenticate.admin(request),f=await request.formData(),v=(k:string)=>String(f.get(k)||"");
@@ -39,14 +38,19 @@ function LayoutArt({layout}:{layout:string}){
  const circles=layout==="stories",hero=["hero","banner"].includes(layout),floating=["floating","sticky"].includes(layout),gallery=["gallery","feed","reviews","look","pdp"].includes(layout);
  return <svg viewBox="0 0 140 78" aria-hidden="true"><rect x="1" y="1" width="138" height="76" rx="6" fill="#f1f2f3"/>{circles?[0,1,2,3].map(i=><circle key={i} cx={19+i*34} cy="39" r="13" fill="#a7b0aa"/>):floating?<><rect x="9" y="14" width="120" height="6" rx="2" fill="#c5cac6"/><rect x="9" y="27" width="70" height="6" rx="2" fill="#c5cac6"/><rect x="94" y="23" width="37" height="46" rx="5" fill="#65746b"/></>:hero?<><rect x="8" y="8" width="124" height="62" rx="5" fill="#65746b"/><path d="M64 29 L80 39 L64 49Z" fill="white"/></>:gallery?[0,1,2,3,4,5].map(i=><rect key={i} x={9+i%3*43} y={9+Math.floor(i/3)*32} width="36" height="27" rx="4" fill="#a7b0aa"/>):[0,1,2,3].map(i=><rect key={i} x={8+i*34} y="12" width="28" height="54" rx="4" fill="#a7b0aa"/> )}</svg>;
 }
-type BuilderProps={preset:Preset|null;videos:Awaited<ReturnType<typeof loader>>["videos"];playlistVideos:Awaited<ReturnType<typeof loader>>["playlistVideos"];playlists:Awaited<ReturnType<typeof loader>>["playlists"];suffix:string;links:{home:string|null;product:string|null;page:string|null};onClose:()=>void};
-function Builder({preset,videos,playlistVideos,playlists,suffix,links,onClose}:BuilderProps){
+type BuilderProps={preset:Preset|null;videos:Awaited<ReturnType<typeof loader>>["videos"];playlists:Awaited<ReturnType<typeof loader>>["playlists"];suffix:string;links:{home:string|null;product:string|null;page:string|null};onClose:()=>void};
+function Builder({preset,videos,playlists,suffix,links,onClose}:BuilderProps){
  const f=useFetcher<typeof action>(),shopify=useAppBridge(),[title,setTitle]=useState(preset?.title||""),[handle,setHandle]=useState(preset?.handle||""),[s,setS]=useState<Settings>(preset?.settings||normalizeWidget({...widgetDefaults,inheritTheme:true})),[device,setDevice]=useState("mobile"),[confirm,setConfirm]=useState(false),[step,setStep]=useState(preset?2:0),[saved,setSaved]=useState(Boolean(preset)),[previous,setPrevious]=useState<typeof f.data>();
  const patch=<K extends keyof Settings>(key:K,value:Settings[K])=>setS(old=>({...old,[key]:value}));
  const [stableSuffix]=useState(suffix),[persisted,setPersisted]=useState(()=>JSON.stringify([preset?.title||"",preset?.settings||normalizeWidget({...widgetDefaults,inheritTheme:true}),preset?.handle||""])),[submitted,setSubmitted]=useState<{handle:string;snapshot:string;savedSnapshot:string}|null>(null),[closeConfirm,setCloseConfirm]=useState(false),[copyResult,setCopyResult]=useState("");
  const actualHandle=handle||presetHandle(title,stableSuffix),snapshot=JSON.stringify([title,s,handle]),dirty=snapshot!==persisted;
  const ok=contrast(s.text,s.background)>=4.5,cols=Number(device==="mobile"?s.mobile:s.desktop),accentText=contrast(s.accent,"#ffffff")>=4.5?"#ffffff":"#000000";
- const preview=s.playlist?playlistVideos.filter(v=>playlists.find(p=>p.handle===s.playlist)?.videos.includes(v.id)):videos;
+ const sourceFetcher=useFetcher<{handle:string;videos:typeof videos;error?:string}>(),requested=useRef("");
+ const sourceLoad=sourceFetcher.load;
+ useEffect(()=>{if(!s.playlist){requested.current="";return;}if(requested.current===s.playlist)return;requested.current=s.playlist;sourceLoad("/app/widget-source?handle="+encodeURIComponent(s.playlist));},[s.playlist,sourceLoad]);
+ const sourceLoading=Boolean(s.playlist)&&sourceFetcher.state!=="idle";
+ const sourceMatches=sourceFetcher.data?.handle===s.playlist;
+ const preview=s.playlist?(sourceMatches?sourceFetcher.data?.videos||[]:[]):videos;
  const selectedPlaylist=playlists.find(p=>p.handle===s.playlist);
  const ordered=selectedPlaylist?[...preview].sort((a,b)=>selectedPlaylist.videos.indexOf(a.id)-selectedPlaylist.videos.indexOf(b.id)):preview;
  const shown=ordered.length?ordered:Array.from({length:6},(_,i)=>({id:"placeholder-"+i,handle:"",title:"Sample video "+(i+1),cover:""}));
@@ -68,7 +72,7 @@ function Builder({preset,videos,playlistVideos,playlists,suffix,links,onClose}:B
  <div className="rt-section-head"><h3>Preview</h3><div className="rt-toolbar">{["mobile","desktop"].map(d=><button key={d} type="button" className="rt-tab-button" aria-pressed={device===d} onClick={()=>setDevice(d)}>{d==="mobile"?"Mobile":"Desktop"}</button>)}</div></div>
  <div className="rt-device-frame" style={{maxWidth:device==="mobile"?360:s.maxWidth}}><div style={{padding:s.padding,background:s.inheritTheme?"#fff":s.background,color:s.inheritTheme?"#171717":s.text,overflow:"hidden"}}><h3>{s.heading}</h3>
  <div style={{display:grid?"grid":"flex",gridTemplateColumns:device==="mobile"?"repeat(2,minmax(0,1fr))":"repeat(4,minmax(0,1fr))",gap:s.gap,overflow:"hidden",justifyContent:float?"flex-end":"start"}}>{shown.slice(0,float?1:Math.min(s.limit,8)).map(v=><div key={v.id} style={{minWidth:0,flex:float?"0 0 92px":round?"0 0 72px":hero?"0 0 100%":grid?"auto":"0 0 calc((100% - "+((cols-1)*s.gap)+"px)/"+cols+")"}}>{v.handle?<WidgetPreview video={v.handle} title={v.title}><span className="rt-widget-poster" style={{aspectRatio:round?"1":hero?(device==="mobile"?"9/12":"16/9"):s.ratio,borderRadius:round?"50%":s.radius}}>{v.cover&&<img src={v.cover} alt=""/>}<span className="rt-preview-play" style={{background:s.accent,color:accentText}}>▶</span>{s.showCTA&&!round&&<span className="rt-preview-cta" style={{background:s.accent,color:accentText}}>Shop now</span>}</span></WidgetPreview>:<span className="rt-widget-poster" style={{aspectRatio:round?"1":hero?(device==="mobile"?"9/12":"16/9"):s.ratio,borderRadius:round?"50%":s.radius}}>{v.cover&&<img src={v.cover} alt=""/>}<span className="rt-preview-play" style={{background:s.accent,color:accentText}}>▶</span>{s.showCTA&&!round&&<span className="rt-preview-cta" style={{background:s.accent,color:accentText}}>Shop now</span>}</span>}{s.showTitle&&<div className="rt-preview-caption">{v.title}</div>}</div>)}</div></div></div>
- <p className="rt-muted">{preview.length?"Published covers in the selected source.":"Sample cards — no published previews available for this selection."} Verify actual theme rendering in Shopify.</p>
+ {sourceLoading?<s-spinner accessibilityLabel="Loading selected playlist"/>:sourceMatches&&sourceFetcher.data?.error?<s-banner tone="warning">{sourceFetcher.data.error}</s-banner>:null}<p className="rt-muted">{preview.length?"Published covers in the selected source.":sourceLoading?"Loading selected playlist — sample cards shown temporarily.":"Sample cards — no published previews available for this selection."} Verify actual theme rendering in Shopify.</p>
  </section>
  <section className="rt-widget-inspector" aria-label="Widget settings">
  {step===0&&<s-stack gap="base"><h3>Choose a layout</h3><div className="rt-template-grid">{categories.map(category=><button key={category.name} type="button" className="rt-template-tile" aria-pressed={category.layouts.includes(s.layout)} onClick={()=>patch("layout",category.layouts[0])}><LayoutArt layout={category.layouts[0]}/><strong>{category.name}</strong></button>)}</div><s-select label="All layout variants" value={s.layout} onChange={e=>patch("layout",e.currentTarget.value)}>{widgetLayouts.map(l=><s-option key={l} value={l}>{labels[l]}</s-option>)}</s-select><s-button variant="primary" onClick={()=>setStep(1)}>Choose content</s-button></s-stack>}
@@ -87,9 +91,9 @@ function Builder({preset,videos,playlistVideos,playlists,suffix,links,onClose}:B
  </section></div></s-section>;
 }
 export default function Widgets(){
- const {presets,videos,playlistVideos,playlists,home,product,page,suffix}=useLoaderData<typeof loader>(),[editing,setEditing]=useState<string|null>(null);
+ const {presets,videos,playlists,home,product,page,suffix}=useLoaderData<typeof loader>(),[editing,setEditing]=useState<string|null>(null);
  const current=presets.items.find(p=>p.handle===editing);
  return <s-page heading="Widgets" inlineSize="large">{!editing&&<s-button slot="primary-action" variant="primary" onClick={()=>setEditing("new")}>Create widget</s-button>}
- {(editing==="new"||current)?<Builder key={editing} preset={current||null} videos={videos} playlistVideos={playlistVideos} playlists={playlists} suffix={suffix} links={{home,product,page}} onClose={()=>setEditing(null)}/>:<s-section heading="Your widgets">{presets.more&&<s-banner tone="info">Showing the first 50 presets.</s-banner>}{presets.items.length?<div className="rt-template-grid rt-widget-list">{presets.items.map(p=><button key={p.id} className="rt-template-tile" type="button" onClick={()=>setEditing(p.handle)}><LayoutArt layout={p.settings.layout}/><strong>{p.title}</strong><span>{labels[p.settings.layout]}</span></button>)}</div>:<div className="rt-empty"><h3>Create your first widget</h3><p>Choose a layout, select videos and preview your placement.</p><s-button variant="primary" onClick={()=>setEditing("new")}>Choose a template</s-button></div>}</s-section>}
+ {(editing==="new"||current)?<Builder key={editing} preset={current||null} videos={videos} playlists={playlists} suffix={suffix} links={{home,product,page}} onClose={()=>setEditing(null)}/>:<s-section heading="Your widgets">{presets.more&&<s-banner tone="info">Showing the first 50 presets.</s-banner>}{presets.items.length?<div className="rt-template-grid rt-widget-list">{presets.items.map(p=><button key={p.id} className="rt-template-tile" type="button" onClick={()=>setEditing(p.handle)}><LayoutArt layout={p.settings.layout}/><strong>{p.title}</strong><span>{labels[p.settings.layout]}</span></button>)}</div>:<div className="rt-empty"><h3>Create your first widget</h3><p>Choose a layout, select videos and preview your placement.</p><s-button variant="primary" onClick={()=>setEditing("new")}>Choose a template</s-button></div>}</s-section>}
  </s-page>;
 }

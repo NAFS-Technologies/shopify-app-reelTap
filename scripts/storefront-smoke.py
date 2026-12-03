@@ -6,6 +6,9 @@ Set CHROMIUM_PATH to use an installed browser instead.
 """
 from pathlib import Path
 import os
+import base64
+import subprocess
+import tempfile
 from playwright.sync_api import sync_playwright
 
 BASE = Path(__file__).resolve().parents[1]
@@ -261,7 +264,11 @@ def test_native_playback(browser,engine):
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route('**/*',lambda route:route.abort())
-    encoded=(BASE/'scripts/fixtures/native-test.mp4.b64').read_text().strip()
+    # Generate a fresh two-second synthetic clip, not a merchant video or copied media fixture.
+    with tempfile.TemporaryDirectory(prefix='reeltap-playback-') as tmp:
+        clip=Path(tmp)/'native.mp4'
+        subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=0x374151:s=64x96:r=10','-t','2','-c:v','libx264','-profile:v','baseline','-pix_fmt','yuv420p','-movflags','+faststart','-an','-y',str(clip)],check=True,timeout=30)
+        encoded=base64.b64encode(clip.read_bytes()).decode('ascii')
     source='data:video/mp4;base64,'+encoded
     markup=immersive_markup(False).replace('data-rt-layout="carousel"','data-rt-layout="carousel" data-rt-autoplay="true" data-rt-next="true"')
     markup=markup.replace('<video controls muted playsinline preload="none">','<video src="'+source+'" controls muted playsinline preload="none">')
@@ -274,7 +281,11 @@ def test_native_playback(browser,engine):
     page.add_style_tag(path=str(BASE/'extensions/reeltap-theme/assets/reeltap.css'))
     page.add_script_tag(path=str(SOURCE))
     page.get_by_role('button',name='Watch native video').click()
-    page.wait_for_function('(()=>{const v=document.querySelector("dialog video");return !!v&&!v.paused&&v.currentTime>0.1;})()',timeout=15000)
+    try:
+        page.wait_for_function('(()=>{const v=document.querySelector("dialog video");return !!v&&!v.paused&&v.currentTime>0.1;})()',timeout=15000)
+    except Exception:
+        print('Native playback diagnostic:', page.evaluate('(()=>{const v=document.querySelector("dialog video");return v?{ready:v.readyState,paused:v.paused,time:v.currentTime,error:v.error?.message,hidden:document.hidden}:null})()'))
+        raise
     assert page.locator('dialog video').evaluate('(v)=>v.muted && v.playsInline')
     page.evaluate("""() => {Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));}""")
     page.wait_for_function('document.querySelector("dialog video").paused')

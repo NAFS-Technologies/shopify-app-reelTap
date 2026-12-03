@@ -52,6 +52,7 @@ jobs:
       - run: |
           python3 -m venv /tmp/reeltap-browser
           /tmp/reeltap-browser/bin/pip install playwright==1.57.0
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg)
           /tmp/reeltap-browser/bin/python -m playwright install --with-deps chromium webkit
           /tmp/reeltap-browser/bin/python scripts/storefront-smoke.py
           REELTAP_BROWSER=webkit /tmp/reeltap-browser/bin/python scripts/storefront-smoke.py

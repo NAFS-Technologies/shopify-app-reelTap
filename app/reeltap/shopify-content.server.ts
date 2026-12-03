@@ -327,7 +327,7 @@ async function collectionMembers(admin:Admin,collection:string,videos:ReturnType
 }
 
 export async function videoEntriesByIds(admin:Admin,ids:string[]){
-  const unique=[...new Set(ids.filter(id=>/^gid:\/\/shopify\/Metaobject\/\d+$/.test(id)))].slice(0,400);
+  const unique=[...new Set(ids.filter(id=>/^gid:\/\/shopify\/Metaobject\/\d+$/.test(id)))].slice(0,25);
   const result:Entry[]=[];
   for(let i=0;i<unique.length;i+=100){
     const data=await gql<{nodes:(Entry & {type:string}|null)[]}>(admin,"query ReelTapPreviewEntries($ids:[ID!]!){nodes(ids:$ids){... on Metaobject{type "+fields+"}}}",{ids:unique.slice(i,i+100)});

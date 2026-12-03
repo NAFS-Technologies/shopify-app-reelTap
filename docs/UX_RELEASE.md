@@ -35,3 +35,11 @@ Runtime revision verification: when building the application Docker image, pass 
 Real store, iPhone Safari, Android, screen readers, 200% zoom and actual Web Vitals still require acceptance in the merchant environment.
 
 Dependency security: CI now reports production-only npm advisories separately. The prior install reported 24 total vulnerabilities (22 high, 2 moderate), which include the development dependency graph. The audit report is informational until actual affected packages and supported upgrades are reviewed; a green build is not a security audit pass.
+
+## Final acceptance follow-up
+
+Lifecycle fixes synchronize cart counts across widgets, preserve same-document caption preferences, handle delayed consent API readiness, prevent hidden-page provider autoplay, stop native loops during shopping, and correct preset source precedence. Admin changes protect in-progress saves and manual handles, avoid creating the same playlist twice, and fetch previews from the selected playlist's actual references on demand, rather than loading all playlist media upfront. The preview remains read-only and bounded.
+
+The browser job runs focused WebKit and Chromium fixtures and generates its silent synthetic H.264 clip locally using FFmpeg. A media test skips explicitly when the engine does not advertise the codec; the actual playback scenario otherwise must pass. Linux WebKit is not physical iPhone Safari. Production high-severity dependency advisories are gated; development-inclusive advisories are separately reported. The previous Shopify version aura-58e8bfc-47127496318-1 was confirmed released by the deployment logs. That does not prove the live theme has a ReelTap block or the application host has the matching build. Use the existing scripts/verify-runtime.mjs after the actual host deployment. The static storefront UI marker helps identify the immersive UI family; it is not a git SHA. An automated exact live storefront probe has not been installed.
+
+The separate Shopify App Window remains deferred for editable workflows because the host's form-backed save bar, close guard and nested resource picker need real admin acceptance. Preserve the current embedded editor and save safeguards until that test is possible. No external paid services or merchant content changes were made.
