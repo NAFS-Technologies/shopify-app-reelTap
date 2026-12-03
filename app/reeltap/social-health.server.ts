@@ -28,7 +28,14 @@ async function check(admin:Admin,video:ReturnType<typeof videoView>){
     const length=Number(response.headers.get("content-length")||0);
     if(response.ok&&length<=131072&&response.body){
       const reader=response.body.getReader(),decoder=new TextDecoder();let bytes=0,raw="";
-      while(true){const part=await reader.read();if(part.done)break;bytes+=part.value.byteLength;if(bytes>131072){await reader.cancel();throw new Error("Provider response too large.");}raw+=decoder.decode(part.value,{stream:true});}
+      for(let part=await reader.read();!part.done;part=await reader.read()){
+        bytes+=part.value.byteLength;
+        if(bytes>131072){
+          await reader.cancel();
+          throw new Error("Provider response too large.");
+        }
+        raw+=decoder.decode(part.value,{stream:true});
+      }
       body=JSON.parse(raw+decoder.decode());
     }else await response.body?.cancel();
     status=embedHealth(response.status,body,parsed.platform);

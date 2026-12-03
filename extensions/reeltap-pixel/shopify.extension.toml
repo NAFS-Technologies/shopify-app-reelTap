@@ -1,6 +1,7 @@
 name = "ReelTap analytics"
 type = "web_pixel_extension"
 runtime_context = "strict"
+uid = "c578e282-6fc3-d310-0633-e63a206b03533a5705f0"
 
 [customer_privacy]
 analytics = true

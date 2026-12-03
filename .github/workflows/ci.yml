@@ -9,7 +9,7 @@ permissions:
   contents: read
 concurrency:
   group: reeltap-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   offline:
     name: Offline tests and configuration checks
@@ -32,7 +32,7 @@ jobs:
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
         with:
           node-version: 22
-      - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npm ci
       - run: npm run setup
       - run: npm run typecheck
       - run: npm run lint
@@ -48,3 +48,33 @@ jobs:
           /tmp/reeltap-browser/bin/pip install playwright==1.57.0
           /tmp/reeltap-browser/bin/python -m playwright install --with-deps chromium
           /tmp/reeltap-browser/bin/python scripts/storefront-smoke.py
+
+  deploy:
+    name: Release ReelTap for Aura
+    needs: [offline, build, browser]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm install --global @shopify/cli@5.2.0
+      - name: Check running app and main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
+          test "$(curl --fail --silent --show-error --retry 3 --max-time 15 https://reeltap.stores.nafs.tech/healthz)" = ok
+      - name: Publish Shopify app configuration and extensions
+        env:
+          SHOPIFY_SERVICE_ACCOUNT_TOKEN: ${{ secrets.SHOPIFY_SERVICE_ACCOUNT_TOKEN }}
+        run: |
+          : "${SHOPIFY_SERVICE_ACCOUNT_TOKEN:?Missing ReelTap for Aura deployment secret}"
+          shopify app deploy --config shopify.app.toml --no-input --allow-updates \
+            --version "aura-${GITHUB_SHA:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --source-control-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"

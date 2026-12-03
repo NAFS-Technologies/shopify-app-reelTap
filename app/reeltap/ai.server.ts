@@ -9,7 +9,14 @@ export async function boundedForm(request:Request,limit:number){
   const reader=request.body?.getReader();if(!reader||!request.headers.get("content-type")?.startsWith("multipart/form-data;"))throw new Error("Choose a file.");
   const declared=Number(request.headers.get("content-length")||0);if(declared>limit)throw new Error("File too large.");
   const parts:Uint8Array[]=[];let total=0;
-  while(true){const item=await reader.read();if(item.done)break;total+=item.value.byteLength;if(total>limit){await reader.cancel();throw new Error("File too large.");}parts.push(item.value);}
+  for(let item=await reader.read();!item.done;item=await reader.read()){
+    total+=item.value.byteLength;
+    if(total>limit){
+      await reader.cancel();
+      throw new Error("File too large.");
+    }
+    parts.push(item.value);
+  }
   const bytes=new Uint8Array(total);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.byteLength;}
   return new Response(bytes,{headers:{"Content-Type":request.headers.get("content-type")!}}).formData();
 }

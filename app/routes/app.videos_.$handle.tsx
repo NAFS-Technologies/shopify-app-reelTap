@@ -5,7 +5,7 @@ import {aiAvailability} from "../reeltap/ai.server";
 import Timeline from "../reeltap/Timeline";
 import MediaPicker from "../reeltap/MediaPicker";
 import {videoPreview} from "../reeltap/library.server";
-import { createElement,useState,useEffect,useRef } from "react";
+import { createElement,useState,useEffect } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData, redirect } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
@@ -40,14 +40,24 @@ function VideoEditor({video,images,names,preview,ai}:{video:Video;images:Awaited
   const [timing,setTiming]=useState(video.timing),[captions,setCaptions]=useState(video.captions),[productLabels,setProductLabels]=useState(names);
   const image=images.find(item=>item.id===thumbnail);
   const [confirmRemove,setConfirmRemove]=useState(false),[browse,setBrowse]=useState(false);
-  const saved=useRef(JSON.stringify([video.title,video.playlist,video.products,video.published,video.thumbnail,video.transcript,video.timing,video.captions]));
-  const pending=useRef("");const [saveVersion,bumpSave]=useState(0);const current=JSON.stringify([title,playlist,products,published,thumbnail,transcript,timing,captions]);
-  useEffect(()=>{if(fetcher.data&&!fetcher.data.error&&fetcher.state==="idle"&&pending.current){saved.current=pending.current;pending.current="";bumpSave(v=>v+1);}},[fetcher.data,fetcher.state]);
-  useEffect(()=>{const listener=(event:BeforeUnloadEvent)=>{if(saved.current!==current){event.preventDefault();event.returnValue="";}};window.addEventListener("beforeunload",listener);return()=>window.removeEventListener("beforeunload",listener);},[current]);
-  const busy=fetcher.state!=="idle",dirty=current!==saved.current;
-  const save=()=>{pending.current=current;fetcher.submit({intent:"save",handle:video.handle,title,playlist,products:JSON.stringify(products),published:String(published),thumbnail,transcript,timing:JSON.stringify(timing),captions},{method:"POST"});};
-  const discard=()=>{const [t,l,p,b,h,tr,ti,cc]=JSON.parse(saved.current) as [string,string,string[],boolean,string,string,Video["timing"],string];setTitle(t);setPlaylist(l);setProducts(p);setPublished(b);setThumbnail(h);setTranscript(tr);setTiming(ti);setCaptions(cc);};
-  useEffect(()=>{void (dirty?shopify.saveBar.show("reeltap-editor"):shopify.saveBar.hide("reeltap-editor")).catch(()=>{});},[dirty,saveVersion,shopify]);
+  const [saved,setSaved]=useState(()=>JSON.stringify([video.title,video.playlist,video.products,video.published,video.thumbnail,video.transcript,video.timing,video.captions]));
+  const [pending,setPending]=useState<{snapshot:string;previous:typeof fetcher.data}>();
+  const current=JSON.stringify([title,playlist,products,published,thumbnail,transcript,timing,captions]);
+  const busy=fetcher.state!=="idle";
+  if(!busy&&fetcher.data&&pending&&fetcher.data!==pending.previous){
+    if(!fetcher.data.error)setSaved(pending.snapshot);
+    setPending(undefined);
+  }
+  const dirty=current!==saved;
+  useEffect(()=>{
+    if(!dirty)return;
+    const listener=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    window.addEventListener("beforeunload",listener);
+    return()=>window.removeEventListener("beforeunload",listener);
+  },[dirty]);
+  const save=()=>{setPending({snapshot:current,previous:fetcher.data});fetcher.submit({intent:"save",handle:video.handle,title,playlist,products:JSON.stringify(products),published:String(published),thumbnail,transcript,timing:JSON.stringify(timing),captions},{method:"POST"});};
+  const discard=()=>{const [t,l,p,b,h,tr,ti,cc]=JSON.parse(saved) as [string,string,string[],boolean,string,string,Video["timing"],string];setTitle(t);setPlaylist(l);setProducts(p);setPublished(b);setThumbnail(h);setTranscript(tr);setTiming(ti);setCaptions(cc);};
+  useEffect(()=>{void (dirty?shopify.saveBar.show("reeltap-editor"):shopify.saveBar.hide("reeltap-editor")).catch(()=>{});},[dirty,shopify]);
   useEffect(()=>()=>{void shopify.saveBar.hide("reeltap-editor").catch(()=>{});},[shopify]);
   async function pick(){
     try{
