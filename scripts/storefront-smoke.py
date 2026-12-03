@@ -36,15 +36,21 @@ window.Shopify={{routes:{{root:'/en/'}},customerPrivacy:{{analyticsProcessingAll
 </script></body></html>'''
 
 
+
+def immersive_markup(tracking=True):
+    markup=fixture(tracking).replace('<div data-reeltap','<div class="rt-widget rt-carousel" style="--rt-mobile:2.25;--rt-desktop:5.25;--rt-radius:12px" data-reeltap')
+    markup=markup.replace('<dialog aria-label="Watch and shop">','<dialog class="rt-dialog rt-immersive" aria-label="Watch and shop"><div class="rt-toolbar">')
+    markup=markup.replace('<button data-rt-close>Close video</button>', '<button class="rt-player-bag-button" data-rt-bag-toggle aria-expanded="false">Shopping bag</button><button data-rt-close>Close video</button></div><progress class="rt-progress" data-rt-progress max="100" value="0"></progress><button class="rt-shop-back" data-rt-shop-back hidden>Back to video</button>')
+    markup=markup.replace('<div data-rt-content></div>', '<div data-rt-content class="rt-content"></div><div class="rt-featured-dock" data-rt-dock hidden><div data-rt-dock-info class="rt-featured-info"></div><div class="rt-dock-actions"><button data-rt-quick-add hidden>Add to cart</button><button data-rt-shop-toggle>Shop this video</button></div></div>')
+    return markup.replace('<div data-rt-status role="status">','<div class="rt-status" data-rt-status role="status">')
+
 def run(browser, viewport, tracking=True, immersive=False):
     page = browser.new_page(viewport=viewport, reduced_motion='reduce', has_touch=viewport['width']<600)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     # All external requests are blocked; Shopify responses are simulated in page.
     page.route('**/*', lambda route: route.abort())
-    markup=fixture(tracking)
-    if immersive:
-        markup=markup.replace('<div data-reeltap', '<div class="rt-widget rt-carousel" style="--rt-mobile:2.25;--rt-desktop:5.25;--rt-radius:12px" data-reeltap').replace('<dialog aria-label=', '<dialog class="rt-dialog rt-immersive" aria-label=').replace('<div data-rt-content></div>', '<button data-rt-shop-back hidden>Back to video</button><button data-rt-bag-toggle>Shopping bag</button><div data-rt-content class="rt-content"></div><div data-rt-dock hidden><div data-rt-dock-info></div><button data-rt-quick-add hidden>Add to cart</button><button data-rt-shop-toggle>Shop this video</button></div>')
+    markup=immersive_markup(tracking) if immersive else fixture(tracking)
     page.set_content(markup)
     if immersive:
         page.add_style_tag(path=str(BASE / 'extensions/reeltap-theme/assets/reeltap.css'))
@@ -134,11 +140,9 @@ def test_immersive_options(browser):
     errors=[]
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.route('**/*', lambda route: route.abort())
-    markup=fixture(True).replace('<div data-reeltap','<div class="rt-widget rt-carousel" style="--rt-mobile:2.25;--rt-desktop:5.25;--rt-radius:12px" data-reeltap')
-    markup=markup.replace('<dialog aria-label=', '<dialog class="rt-dialog rt-immersive" aria-label=')
-    markup=markup.replace('<div data-rt-content></div>', '<button data-rt-shop-back hidden>Back to video</button><button data-rt-bag-toggle>Shopping bag</button><div data-rt-content class="rt-content"></div><div class="rt-featured-dock" data-rt-dock hidden><div data-rt-dock-info></div><button data-rt-quick-add hidden>Add to cart</button><button data-rt-shop-toggle>Shop this video</button></div>')
+    markup=immersive_markup(True)
     markup=markup.replace('<form data-rt-cart><label>Include', '<form data-rt-cart data-rt-options><label>Include',1)
-    markup=markup.replace('<option value="101">Red</option><option value="102">Blue</option><option value="103" disabled>Unavailable</option>', '<option value="101" data-rt-variant-title="Red">Red</option><option value="102" data-rt-variant-title="Blue">Blue</option><option value="103" data-rt-variant-title="Unavailable" disabled>Unavailable</option>')
+    markup=markup.replace('<option value="101">Red</option><option value="102">Blue</option><option value="103" disabled>Unavailable</option>', '<option value="101" data-rt-variant-title="Red" disabled>Red</option><option value="102" data-rt-variant-title="Blue" selected>Blue</option><option value="103" data-rt-variant-title="Unavailable" disabled>Unavailable</option>')
     markup=markup.replace('Social products</div></template>', '<div data-rt-product="gid://shopify/Product/3" data-rt-title="Default product" data-rt-default="true" data-rt-available="true" data-rt-price="BDT 500"><a href="/products/default">Default product</a><form data-rt-cart><label hidden>Option<select name="id"><option value="301">Default</option></select></label><button type="submit">Add default</button></form></div></div></template>')
     page.set_content(markup)
     page.add_style_tag(path=str(BASE/'extensions/reeltap-theme/assets/reeltap.css'))
@@ -151,6 +155,7 @@ def test_immersive_options(browser):
     assert page.locator('[data-rt-quick-add]').is_hidden()
     page.locator('[data-rt-shop-toggle]').click()
     assert page.locator('[data-rt-shop-back]').evaluate('(e)=>e===document.activeElement')
+    assert page.get_by_role('button',name='Red — Sold out').is_disabled()
     page.get_by_role('button',name='Blue',exact=True).click()
     assert page.locator('dialog select').first.input_value()=='102'
     assert page.get_by_role('button',name='Blue',exact=True).get_attribute('aria-pressed')=='true'
@@ -158,6 +163,8 @@ def test_immersive_options(browser):
     page.get_by_role('button',name='Add first').click()
     page.wait_for_function('cartRequests.length===1 && document.querySelector("[data-rt-status]").textContent.includes("Added to cart")')
     assert page.evaluate('cartRequests[0].items[0].id')=='102'
+    assert page.get_by_role('button',name='Red — Sold out').is_disabled()
+    assert page.get_by_role('button',name='Blue',exact=True).get_attribute('aria-pressed')=='true'
     page.locator('[data-rt-shop-back]').click()
     assert page.locator('dialog .rt-products').is_hidden()
     page.get_by_role('button',name='Next',exact=True).click()
@@ -177,6 +184,40 @@ def test_immersive_options(browser):
     print('PASS 320px immersive: variant chips, sold-out options, focus, quick add, bag count, bounded dialog')
 
 
+def test_delayed_cart(browser):
+    page=browser.new_page(viewport={'width':390,'height':844}, reduced_motion='reduce')
+    errors=[]
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.route('**/*', lambda route: route.abort())
+    page.set_content(immersive_markup(True))
+    page.add_style_tag(path=str(BASE/'extensions/reeltap-theme/assets/reeltap.css'))
+    page.evaluate("""() => {
+      window.requests=[];window.releaseCart=null;window.count=0;
+      window.fetch=async(url,options)=>{
+        if(url==='/en/cart/add.js'){requests.push(JSON.parse(options.body));return new Promise(resolve=>{releaseCart=()=>{count=1;resolve(new Response('{}'));};});}
+        if(url==='/en/cart.js')return new Response(JSON.stringify({item_count:count,items:[]}));
+        throw new Error('Unexpected '+url);
+      };
+    }""")
+    page.add_script_tag(path=str(SOURCE))
+    page.locator('[data-rt-ready]').wait_for()
+    page.get_by_role('button',name='Watch native video').click()
+    page.locator('[data-rt-shop-toggle]').click()
+    page.get_by_role('button',name='Add first').click()
+    page.wait_for_function('typeof releaseCart==="function"')
+    page.keyboard.press('Escape')
+    page.wait_for_function('!document.querySelector("dialog").open')
+    page.get_by_role('button',name='Watch social video').click()
+    page.evaluate('releaseCart()')
+    page.wait_for_function('document.querySelector("[data-rt-bag-toggle]").textContent.endsWith("(1)")')
+    assert page.locator('[data-rt-position]').inner_text()=='2 / 2'
+    assert page.locator('[data-rt-status]').inner_text()==''
+    assert page.locator('dialog').evaluate('(d)=>d.open')
+    assert not errors,errors
+    page.close()
+    print('PASS delayed cart: completion updates the count but not the next video status')
+
+
 if __name__ == '__main__':
     with sync_playwright() as p:
         options = {'headless': True, 'args': ['--no-sandbox']}
@@ -190,5 +231,6 @@ if __name__ == '__main__':
             run(browser, {'width': 390, 'height': 844}, immersive=True)
             run(browser, {'width': 1280, 'height': 800}, immersive=True)
             test_immersive_options(browser)
+            test_delayed_cart(browser)
         finally:
             browser.close()

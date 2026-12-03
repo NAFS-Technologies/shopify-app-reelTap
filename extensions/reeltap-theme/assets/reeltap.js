@@ -393,8 +393,8 @@
       const form = event.target;
       if (!form.matches("[data-rt-cart]")) return;
       event.preventDefault();
-      const button = form.querySelector("button"), select = form.querySelector("select");
-      if (button.disabled || !select.value || select.selectedOptions[0]?.disabled) return;
+      const button = form.querySelector('button[type="submit"]'), select = form.querySelector("select");
+      if (!button || !select || button.disabled || !select.value || select.selectedOptions[0]?.disabled) return;
       await addItems([{id:select.value,quantity:1}],button);
     });
     let adding = false;

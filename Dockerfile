@@ -9,6 +9,8 @@ RUN npm prune --omit=dev --no-audit --no-fund
 FROM node:22-bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
+ARG REELTAP_BUILD_SHA=""
+ENV REELTAP_BUILD_SHA=${REELTAP_BUILD_SHA}
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0 DATABASE_URL=file:/data/reeltap.sqlite
 COPY --from=build --chown=node:node /app /app
 RUN mkdir -p /data && chown node:node /data
