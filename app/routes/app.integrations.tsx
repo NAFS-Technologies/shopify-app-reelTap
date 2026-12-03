@@ -39,11 +39,11 @@ export default function Integrations(){
     <s-section heading="Instagram"><div className="rt-section-head"><s-badge tone={configured?"success":"warning"}>{configured?"Discovery available":"Manual imports only"}</s-badge><s-link href="/app/import?source=social">Paste a link</s-link></div>
       {sync&&<s-paragraph>Scheduled refresh: {sync.status}. Last run: {sync.lastRun?new Date(sync.lastRun).toLocaleString():"Not yet"}. Next eligible run: {new Date(sync.nextRun).toLocaleString()}.</s-paragraph>}
       <details className="rt-disclosure"><summary>How Instagram sync works</summary><s-paragraph>Discover the latest 25 eligible posts using Meta Business Discovery. No merchant Instagram login is required.</s-paragraph></details>
-      {!configured&&<s-banner tone="warning">Discovery is unavailable until ReelTap has configured and approved Meta credentials. Individual Reel links still work.</s-banner>}
+      {!configured&&<s-banner tone="info">Automatic discovery is not available. You can still import individual Reel links.</s-banner>}
       <s-stack direction="block" gap="base">
-        <s-text-field label="Instagram username" value={username} onInput={e=>setUsername(e.currentTarget.value)} placeholder="@yourbrand"/>
+        <div hidden={!configured}><s-stack gap="base"><s-text-field label="Instagram username" value={username} onInput={e=>setUsername(e.currentTarget.value)} placeholder="@yourbrand"/>
         <s-checkbox label="I have permission to display videos from this account." checked={rights} onChange={e=>setRights(e.currentTarget.checked)}/>
-        <s-button variant="primary" disabled={!configured||!username.trim()||!rights||f.state!=="idle"} onClick={()=>f.submit({intent:"sync",username,rights:String(rights)},{method:"POST"})}>Fetch new videos</s-button>
+        <s-button variant="primary" disabled={!configured||!username.trim()||!rights||f.state!=="idle"} onClick={()=>f.submit({intent:"sync",username,rights:String(rights)},{method:"POST"})}>Fetch new videos</s-button></s-stack></div>
         {f.data&&<s-banner tone={f.data.error?"critical":"success"}>{f.data.message}</s-banner>}
         {instagramNext&&instagramSource&&<s-button disabled={f.state!=="idle"} onClick={()=>f.submit({intent:"sync",username:instagramSource,after:instagramNext,rights:"true"},{method:"POST"})}>Import older Instagram posts</s-button>}
         {sources.map(name=><s-stack key={name} direction="inline" gap="base"><s-text>@{name}</s-text><s-button disabled={!configured||f.state!=="idle"} onClick={()=>f.submit({intent:"sync",username:name},{method:"POST"})}>Sync now</s-button><s-button disabled={f.state!=="idle"} onClick={()=>f.submit({intent:"remove",username:name},{method:"POST"})}>Disconnect</s-button></s-stack>)}
@@ -52,7 +52,7 @@ export default function Integrations(){
     <s-section heading="TikTok">
       <details className="rt-disclosure"><summary>How TikTok sync works</summary><s-paragraph>Public video links work without an account connection. Optional automatic sync requires TikTok authorization; arbitrary public username discovery is not supported.</s-paragraph></details>
       <s-stack direction="block" gap="base">
-        {!tiktok.configured&&<s-banner tone="info">Automatic TikTok sync is not configured. Manual video imports remain available.</s-banner>}
+        {!tiktok.configured&&<s-banner tone="info">Automatic sync is unavailable. Import public TikTok links instead.</s-banner>}
         {tiktok.connected&&<s-badge tone={tiktok.expired?"warning":"success"}>{tiktok.expired?"Reconnect required":"Connected"}</s-badge>}
         {tiktok.pending&&<s-banner tone="warning">An account has been authorized{tiktok.accountName?" ("+tiktok.accountName+")":""}. Confirm that you intended to connect this account before ReelTap imports videos.</s-banner>}
         {tiktok.lastSync&&<s-paragraph>Last successful import: {new Date(tiktok.lastSync).toLocaleString()}</s-paragraph>}
@@ -61,7 +61,7 @@ export default function Integrations(){
           {tiktok.pending&&<s-button variant="primary" disabled={f.state!=="idle"} onClick={()=>f.submit({intent:"tiktok-confirm"},{method:"POST"})}>Confirm connection</s-button>}
           {tiktok.connected&&<s-button disabled={tiktok.expired||f.state!=="idle"} onClick={()=>f.submit({intent:"tiktok-sync"},{method:"POST"})}>Sync videos</s-button>}
           {(tiktok.connected||tiktok.pending)&&<s-button disabled={f.state!=="idle"} onClick={()=>f.submit({intent:"tiktok-disconnect"},{method:"POST"})}>Disconnect</s-button>}
-          <s-link href="/app/import">Import video links</s-link>
+          <s-link href="/app/import?source=social">Import video links</s-link>
         </s-stack>
         {tiktokNext&&<s-button disabled={f.state!=="idle"} onClick={()=>f.submit({intent:"tiktok-sync",after:String(tiktokNext)},{method:"POST"})}>Import older TikTok posts</s-button>}
         {f.data&&"authorize" in f.data&&f.data.authorize&&<s-link href={f.data.authorize} target="_blank">Authorize on TikTok (opens a new tab)</s-link>}

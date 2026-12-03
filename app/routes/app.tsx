@@ -4,6 +4,7 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import {useEffect} from "react";
 import {useAppBridge} from "@shopify/app-bridge-react";
 import "../reeltap/admin.css";
+import "../reeltap/creative.css";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 
 import { authenticate } from "../shopify.server";
