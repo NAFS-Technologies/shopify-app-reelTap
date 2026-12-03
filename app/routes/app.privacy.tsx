@@ -1,3 +1,4 @@
+import WorkspaceNav from "../reeltap/WorkspaceNav";
 import {useState} from "react";
 import type {ActionFunctionArgs,LoaderFunctionArgs} from "react-router";
 import {useFetcher,useLoaderData} from "react-router";
@@ -31,7 +32,7 @@ export default function Privacy(){
     const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob);
     const a=document.createElement("a");a.href=url;a.download="reeltap-data-request-"+report.requestReference+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  return <s-page heading="Privacy requests">
+  return <s-page heading="Privacy requests"><WorkspaceNav area="settings"/>
     <s-link slot="breadcrumb-actions" href="/app/settings">Settings</s-link>
     <s-section heading="Customer data requests">
       <s-paragraph>Shopify data requests appear here. Review the report and arrange secure delivery to the store owner within 30 days of receipt. Mark delivered only after the response is actually sent. ReelTap does not automatically email reports.</s-paragraph>
