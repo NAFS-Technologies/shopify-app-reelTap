@@ -1,4 +1,5 @@
 import {requireActivePlan} from "../reeltap/pricing.server";
+import CaptionEditor from "../reeltap/CaptionEditor";
 import FrameStudio from "../reeltap/FrameStudio";
 import AiAssist from "../reeltap/AiAssist";
 import {aiAvailability} from "../reeltap/ai.server";
@@ -39,7 +40,7 @@ function VideoEditor({video,images,names,preview,ai}:{video:Video;images:Awaited
   const [thumbnail,setThumbnail]=useState(video.thumbnail),[transcript,setTranscript]=useState(video.transcript);
   const [timing,setTiming]=useState(video.timing),[captions,setCaptions]=useState(video.captions),[productLabels,setProductLabels]=useState(names);
   const image=images.find(item=>item.id===thumbnail);
-  const [confirmRemove,setConfirmRemove]=useState(false),[browse,setBrowse]=useState(false);
+  const [confirmRemove,setConfirmRemove]=useState(false),[browse,setBrowse]=useState(false),[panel,setPanel]=useState("products");
   const [saved,setSaved]=useState(()=>JSON.stringify([video.title,video.playlist,video.products,video.published,video.thumbnail,video.transcript,video.timing,video.captions]));
   const [pending,setPending]=useState<{snapshot:string;previous:typeof fetcher.data}>();
   const current=JSON.stringify([title,playlist,products,published,thumbnail,transcript,timing,captions]);
@@ -55,7 +56,7 @@ function VideoEditor({video,images,names,preview,ai}:{video:Video;images:Awaited
     window.addEventListener("beforeunload",listener);
     return()=>window.removeEventListener("beforeunload",listener);
   },[dirty]);
-  const save=()=>{setPending({snapshot:current,previous:fetcher.data});fetcher.submit({intent:"save",handle:video.handle,title,playlist,products:JSON.stringify(products),published:String(published),thumbnail,transcript,timing:JSON.stringify(timing),captions},{method:"POST"});};
+  const save=(next=published)=>{setPublished(next);setPending({snapshot:JSON.stringify([title,playlist,products,next,thumbnail,transcript,timing,captions]),previous:fetcher.data});fetcher.submit({intent:"save",handle:video.handle,title,playlist,products:JSON.stringify(products),published:String(next),thumbnail,transcript,timing:JSON.stringify(timing),captions},{method:"POST"});};
   const discard=()=>{const [t,l,p,b,h,tr,ti,cc]=JSON.parse(saved) as [string,string,string[],boolean,string,string,Video["timing"],string];setTitle(t);setPlaylist(l);setProducts(p);setPublished(b);setThumbnail(h);setTranscript(tr);setTiming(ti);setCaptions(cc);};
   useEffect(()=>{void (dirty?shopify.saveBar.show("reeltap-editor"):shopify.saveBar.hide("reeltap-editor")).catch(()=>{});},[dirty,shopify]);
   useEffect(()=>()=>{void shopify.saveBar.hide("reeltap-editor").catch(()=>{});},[shopify]);
@@ -65,53 +66,27 @@ function VideoEditor({video,images,names,preview,ai}:{video:Video;images:Awaited
       if(selected){setProducts(selected.map(p=>p.id));setProductLabels(Object.fromEntries(selected.map(p=>[p.id,p.title])));setTiming(old=>old.filter(t=>selected.some(p=>p.id===t.product)));setPickerError("");}
     }catch{setPickerError("Unable to open the product picker. Try again.");}
   }
-  return <><s-section heading="Video details">
-    {createElement("ui-save-bar",{id:"reeltap-editor"},createElement("button",{variant:"primary",disabled:busy,onClick:save} as {variant:string;disabled:boolean;onClick:()=>void},"Save"),createElement("button",{disabled:busy,onClick:discard},"Discard"))}
-    <div className="rt-editor-columns"><div>
-    <s-stack direction="block" gap="base">
-      <s-stack direction="inline" gap="base"><s-badge>{video.platform}</s-badge><s-badge>{video.published?"Published":"Draft"}</s-badge>{video.permalink&&<s-link href={video.permalink} target="_blank">View original</s-link>}</s-stack>
-      <s-text-field label="Video title" value={title} onInput={e=>setTitle(e.currentTarget.value)}/>
-      <s-text-field label="Collection label (optional)" value={playlist} placeholder="e.g. New arrivals" onInput={e=>setPlaylist(e.currentTarget.value)}/>
-      <s-button onClick={()=>setBrowse(!browse)}>{browse?"Close image browser":"Browse all cover images"}</s-button>
-      {browse&&<MediaPicker kind="image" onSelect={item=>{setThumbnail(item.id);setBrowse(false);}}/>}
-      <s-select label="Cover image (optional)" value={thumbnail} onChange={e=>setThumbnail(e.currentTarget.value)}>
-        <s-option value="">Default cover</s-option>
-        {thumbnail&&!image&&<s-option value={thumbnail}>Previously selected cover</s-option>}
-        {images.map(item=><s-option key={item.id} value={item.id}>{item.alt||"Image "+item.id.split("/").pop()}</s-option>)}
-      </s-select>
-      {image?.image?.url&&<s-box maxInlineSize="120px"><s-image src={image.image.url} alt="Selected cover image"/></s-box>}
-      <s-text-area label="Video transcript (optional)" value={transcript} onInput={e=>setTranscript(e.currentTarget.value)} />
-      <s-section heading="Suggested products"><s-button disabled={suggest.state!=="idle"} onClick={()=>suggest.submit({text:[title,video.sourceCaption,transcript].join(" ")},{method:"POST",action:"/app/suggestions"})}>Find matching products</s-button>
-        {suggest.data?.error&&<s-banner tone="warning">{suggest.data.error}</s-banner>}
-        {suggest.data&& !suggest.data.error&&!suggest.data.suggestions.length&&<s-paragraph>No confident text matches. Choose products manually.</s-paragraph>}
-        {suggest.data?.suggestions.map(p=><s-box key={p.id} padding="small" borderWidth="base"><s-stack direction="inline" gap="base">{p.cover&&<img src={p.cover} alt="" width={44} height={44} style={{objectFit:"cover"}}/>}<s-text>{p.title} · {p.reason}</s-text><s-button disabled={products.includes(p.id)||products.length>=10} onClick={()=>{setProducts([...products,p.id]);setProductLabels({...productLabels,[p.id]:p.title});}}> {products.includes(p.id)?"Tagged":"Add product"}</s-button></s-stack></s-box>)}
-      </s-section>
-      <s-stack direction="inline" gap="base"><s-button onClick={pick} disabled={busy}>Choose products</s-button><s-text>{products.length} tagged</s-text>{products.length>0&&<s-button onClick={()=>{setProducts([]);setTiming([]);}} disabled={busy}>Clear</s-button>}</s-stack>
-      </s-stack></div><div><s-stack gap="base">
-      {video.platform==="shopify"&&<FrameStudio handle={video.handle} vision={ai.vision} products={products} onCover={setThumbnail} onProduct={p=>{setProducts([...products,p.id]);setProductLabels({...productLabels,[p.id]:p.title});}}/>}
-      {video.platform==="shopify"&&<AiAssist handle={video.handle} available={ai} products={products} onAdd={p=>{setProducts([...products,p.id]);setProductLabels({...productLabels,[p.id]:p.title});}} onTranscript={setTranscript} onCaptions={setCaptions}/>}
-      {video.platform==="shopify"&&<s-section heading="Timed products and captions">
-        <Timeline src={preview.url} cover={preview.cover} cues={timing} products={products} labels={productLabels} onChange={setTiming} captions={captions}/>
-        <s-paragraph>Fine-tune selected product coordinates or timing below.</s-paragraph>
-        {timing.map((cue,i)=><s-box key={i} padding="base" borderWidth="base" borderRadius="base"><s-stack direction="block" gap="base">
-          <s-select label="Product" value={cue.product} onChange={e=>setTiming(old=>old.map((t,j)=>j===i?{...t,product:e.currentTarget.value}:t))}>{products.map(id=><s-option key={id} value={id}>{productLabels[id]||id}</s-option>)}</s-select>
-          <div className="rt-numeric-fields">{(["start","end","x","y"] as const).map(key=><label key={key}>{key==="start"?"Start (s)":key==="end"?"End (s)":key==="x"?"Horizontal %":"Vertical %"} <input type="number" step="0.1" value={cue[key]} onChange={e=>setTiming(old=>old.map((t,j)=>j===i?{...t,[key]:Number(e.target.value)}:t))}/></label>)}</div>
-          <s-button onClick={()=>setTiming(old=>old.filter((_,j)=>j!==i))}>Remove cue</s-button>
-        </s-stack></s-box>)}
-        <s-button disabled={!products.length||timing.length>=30} onClick={()=>setTiming(old=>[...old,{product:products[0],start:0,end:5,x:50,y:40}])}>Add timed product</s-button>
-        <s-text-area label="WebVTT captions (optional)" value={captions} onInput={e=>setCaptions(e.currentTarget.value)} placeholder={"WEBVTT\n\n00:00:00.000 --> 00:00:04.000\nCaption text"}/>
-      </s-section>}
-      {products.length>0&&<s-stack gap="small">{products.map(id=><s-stack key={id} direction="inline" gap="base"><s-text>{productLabels[id]||id}</s-text><s-button onClick={()=>{setProducts(products.filter(p=>p!==id));setTiming(timing.filter(t=>t.product!==id));}}>Remove</s-button></s-stack>)}</s-stack>}
-      {pickerError&&<s-banner tone="critical">{pickerError}</s-banner>}
-      <s-checkbox label="Published on storefront" checked={published} onChange={e=>setPublished(e.currentTarget.checked)}/>
-      <div className="rt-edit-actions"><s-stack direction="inline" gap="base">
-        <s-button variant="primary" disabled={busy||!dirty} onClick={save}>Save video</s-button><s-button disabled={busy||!dirty} onClick={discard}>Discard changes</s-button>
-        <s-button disabled={busy} onClick={()=>setConfirmRemove(!confirmRemove)}>Remove</s-button>
-      </s-stack></div>
-      {confirmRemove&&<s-banner tone="warning">Remove this library entry? The original media is retained. <s-button disabled={busy} onClick={async()=>{await shopify.saveBar.hide("reeltap-editor").catch(()=>{});fetcher.submit({intent:"delete",handle:video.handle},{method:"POST"});}}>Confirm removal</s-button></s-banner>}
-      {fetcher.data&&<s-banner tone={fetcher.data.error?"critical":"success"}>{fetcher.data.message}</s-banner>}
-    </s-stack></div></div>
-  </s-section></>;
+  return <>
+    {createElement("ui-save-bar",{id:"reeltap-editor"},createElement("button",{variant:"primary",disabled:busy,onClick:()=>save()} as {variant:string;disabled:boolean;onClick:()=>void},"Save"),createElement("button",{disabled:busy,onClick:discard},"Discard"))}
+    <s-section><div className="rt-studio-header"><div><s-badge tone={published?"success":"neutral"}>{published?"Published":"Draft"}</s-badge><span>{video.platform}</span>{video.permalink&&<s-link href={video.permalink} target="_blank">Original video</s-link>}</div><s-stack direction="inline" gap="base"><s-button disabled={busy||!dirty} onClick={()=>save()}>Save changes</s-button><s-button variant="primary" disabled={busy} onClick={()=>save(!published)}>{published?"Unpublish":"Publish video"}</s-button><s-link href="/app/campaigns">Schedule</s-link></s-stack></div>{fetcher.data&&<s-banner tone={fetcher.data.error?"critical":"success"}>{fetcher.data.message}</s-banner>}</s-section>
+    <div className="rt-studio">
+      <section className="rt-studio-canvas" aria-label="Video preview and timeline">
+        {video.platform==="shopify"?<Timeline src={preview.url} cover={image?.image?.url||preview.cover} cues={timing} products={products} labels={productLabels} onChange={setTiming} captions={captions}/>:<div className="rt-studio-social">{preview.cover&&<img src={preview.cover} alt="" loading="lazy"/>}<p>Social playback is provided by {video.platform}.</p>{video.permalink&&<s-button href={video.permalink} target="_blank">Preview original</s-button>}</div>}
+      </section>
+      <section className="rt-studio-inspector" aria-label="Video settings">
+        <div className="rt-workspace-nav" role="group" aria-label="Editing tools">{[["products","Products"],["cover","Cover"],["captions","Captions"],["details","Details"]].map(([id,label])=><button className="rt-tab-button" type="button" key={id} aria-pressed={panel===id} onClick={()=>setPanel(id)}>{label}</button>)}</div>
+        <div hidden={panel!=="products"}><s-stack gap="base"><div className="rt-section-head"><h3>Tagged products · {products.length}</h3><s-button variant="primary" onClick={pick} disabled={busy}>Tag products</s-button></div>
+        {products.length?products.map(id=><div className="rt-product-editor-row" key={id}><span>{productLabels[id]||id}</span><s-button disabled={busy} onClick={()=>{setProducts(products.filter(p=>p!==id));setTiming(timing.filter(t=>t.product!==id));}}>Remove</s-button></div>):<s-paragraph>Choose products customers can shop from this video.</s-paragraph>}
+        {pickerError&&<s-banner tone="critical">{pickerError}</s-banner>}
+        <details className="rt-disclosure"><summary>Suggest products</summary><s-stack gap="base"><s-button disabled={suggest.state!=="idle"} onClick={()=>suggest.submit({text:[title,video.sourceCaption,transcript].join(" ")},{method:"POST",action:"/app/suggestions"})}>Find matches</s-button>{suggest.data?.error&&<s-banner tone="warning">{suggest.data.error}</s-banner>}{suggest.data&&!suggest.data.error&&!suggest.data.suggestions.length&&<s-paragraph>No confident matches. Tag products manually.</s-paragraph>}{suggest.data?.suggestions.map(p=><div key={p.id} className="rt-product-editor-row">{p.cover&&<img src={p.cover} alt="" width="44" height="44"/>}<span>{p.title}<small>{p.reason}</small></span><s-button disabled={products.includes(p.id)||products.length>=10} onClick={()=>{setProducts([...products,p.id]);setProductLabels({...productLabels,[p.id]:p.title});}}>{products.includes(p.id)?"Tagged":"Add"}</s-button></div>)}</s-stack></details>
+        {video.platform==="shopify"&&<details className="rt-disclosure"><summary>Precise hotspot settings</summary>{timing.map((cue,i)=><div key={i} className="rt-caption-row"><s-select label="Product" value={cue.product} onChange={e=>setTiming(old=>old.map((t,j)=>j===i?{...t,product:e.currentTarget.value}:t))}>{products.map(id=><s-option key={id} value={id}>{productLabels[id]||id}</s-option>)}</s-select><div className="rt-numeric-fields">{(["start","end","x","y"] as const).map(key=><label key={key}>{key==="start"?"Start (s)":key==="end"?"End (s)":key==="x"?"Horizontal %":"Vertical %"}<input type="number" step=".1" value={cue[key]} onChange={e=>{const value=e.currentTarget.valueAsNumber;if(Number.isFinite(value))setTiming(old=>old.map((t,j)=>j===i?{...t,[key]:value}:t));}}/></label>)}</div><s-button onClick={()=>setTiming(old=>old.filter((_,j)=>j!==i))}>Remove cue</s-button></div>)}<s-button disabled={!products.length||timing.length>=30} onClick={()=>setTiming(old=>[...old,{product:products[0],start:0,end:5,x:50,y:40}])}>Add timed product</s-button></details>}
+        </s-stack></div>
+        <div hidden={panel!=="cover"}><s-stack gap="base"><s-select label="Cover image" value={thumbnail} onChange={e=>setThumbnail(e.currentTarget.value)}><s-option value="">Default cover</s-option>{thumbnail&&!image&&<s-option value={thumbnail}>Selected cover</s-option>}{images.map(item=><s-option key={item.id} value={item.id}>{item.alt||"Image "+item.id.split("/").pop()}</s-option>)}</s-select><s-button onClick={()=>setBrowse(!browse)}>{browse?"Close image browser":"Browse Shopify Files"}</s-button>{browse&&<MediaPicker kind="image" onSelect={item=>{setThumbnail(item.id);setBrowse(false);}}/>}{image?.image?.url&&<img className="rt-cover-preview" src={image.image.url} alt="Selected cover"/>}{video.platform==="shopify"&&<FrameStudio handle={video.handle} vision={ai.vision} products={products} onCover={setThumbnail} onProduct={p=>{setProducts([...products,p.id]);setProductLabels({...productLabels,[p.id]:p.title});}}/>}</s-stack></div>
+        <div hidden={panel!=="captions"}><s-stack gap="base">{video.platform==="shopify"&&<CaptionEditor value={captions} onChange={setCaptions}/>}<s-text-area label="Video transcript" value={transcript} onInput={e=>setTranscript(e.currentTarget.value)}/>{video.platform==="shopify"&&<details className="rt-disclosure"><summary>AI assistance (optional)</summary><AiAssist handle={video.handle} available={ai} products={products} onAdd={p=>{setProducts([...products,p.id]);setProductLabels({...productLabels,[p.id]:p.title});}} onTranscript={setTranscript} onCaptions={setCaptions}/></details>}</s-stack></div>
+        <div hidden={panel!=="details"}><s-stack gap="base"><s-text-field label="Video title" value={title} onInput={e=>setTitle(e.currentTarget.value)}/><s-text-field label="Collection label (optional)" value={playlist} onInput={e=>setPlaylist(e.currentTarget.value)}/><s-checkbox label="Published on storefront" checked={published} onChange={e=>setPublished(e.currentTarget.checked)}/><s-button disabled={busy||!dirty} onClick={discard}>Discard changes</s-button><details className="rt-disclosure"><summary>Remove video</summary><s-button disabled={busy} onClick={()=>setConfirmRemove(!confirmRemove)}>Remove library entry</s-button>{confirmRemove&&<s-banner tone="warning">Remove this library entry? Original media is retained. <s-button disabled={busy} onClick={async()=>{await shopify.saveBar.hide("reeltap-editor").catch(()=>{});fetcher.submit({intent:"delete",handle:video.handle},{method:"POST"});}}>Confirm removal</s-button></s-banner>}</details></s-stack></div>
+      </section>
+    </div>
+    </>;
 }
 
 export default function VideoDetails(){
