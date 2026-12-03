@@ -10,7 +10,7 @@ import UploadVideo from "../reeltap/UploadVideo";
 import { uniqueLinks } from "../reeltap/social.mjs";
 export async function loader({request}:LoaderFunctionArgs){
   const {admin}=await authenticate.admin(request);
-  return {files:await listFiles(admin)};
+  const source=new URL(request.url).searchParams.get("source");return {files:await listFiles(admin),source:["upload","social","files"].includes(source||"")?source!:"upload"};
 }
 export async function action({request}:ActionFunctionArgs){
   const {admin,session}=await authenticate.admin(request);
@@ -35,12 +35,12 @@ export async function action({request}:ActionFunctionArgs){
 }
 
 export default function ImportVideos(){
-  const {files}=useLoaderData<typeof loader>();
+  const {files,source}=useLoaderData<typeof loader>();
   const social=useFetcher<typeof action>(),native=useFetcher<typeof action>();
-  const [links,setLinks]=useState(""),[file,setFile]=useState(""),[title,setTitle]=useState(""),[rights,setRights]=useState(false),[browse,setBrowse]=useState(false),[selectedTitle,setSelectedTitle]=useState(""),[mode,setMode]=useState("upload");
+  const [links,setLinks]=useState(""),[file,setFile]=useState(""),[title,setTitle]=useState(""),[rights,setRights]=useState(false),[browse,setBrowse]=useState(false),[selectedTitle,setSelectedTitle]=useState(""),[mode,setMode]=useState(source);
   return <s-page heading="Add videos">
     <s-link slot="breadcrumb-actions" href="/app/videos">Video library</s-link>
-    <s-section heading="Choose a source"><div className="rt-toolbar">{[["upload","Upload video"],["social","Instagram / TikTok"],["files","Shopify Files"]].map(([key,label])=><s-button key={key} variant={mode===key?"primary":"secondary"} onClick={()=>setMode(key)}>{label}</s-button>)}</div></s-section>
+    <s-section><div className="rt-toolbar">{[["upload","Upload video"],["social","Instagram / TikTok"],["files","Shopify Files"]].map(([key,label])=><s-button key={key} variant={mode===key?"primary":"secondary"} onClick={()=>setMode(key)}>{label}</s-button>)}<s-link href="/app/integrations">Connected accounts</s-link></div></s-section>
     <div hidden={mode!=="upload"}><UploadVideo/></div>
     <div hidden={mode!=="social"}><s-section heading="Import social videos">
       <s-stack direction="block" gap="base">

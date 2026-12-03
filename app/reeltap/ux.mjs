@@ -1,0 +1,24 @@
+export function presetHandle(title,suffix=""){
+ const slug=String(title||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,50).replace(/-+$/,"");
+ const tail=String(suffix).toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,10);
+ return (slug||"widget")+(tail?"-"+tail:"");
+}
+export function shiftItem(items,from,to){
+ if(!Array.isArray(items)||!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=items.length||to>=items.length)return [...items];
+ const copy=[...items],item=copy.splice(from,1)[0];copy.splice(to,0,item);return copy;
+}
+export function timeBuckets(end,days=28,count=7){
+ if(!Number.isInteger(days)||days<1||!Number.isInteger(count)||count<1||count>days||!Number.isFinite(new Date(end).getTime()))throw new Error("Invalid reporting interval.");
+ const last=new Date(end);last.setUTCHours(0,0,0,0);
+ const start=last.getTime()-days*86400000;
+ return Array.from({length:count},(_,i)=>({start:new Date(start+Math.floor(days*i/count)*86400000),end:new Date(start+Math.floor(days*(i+1)/count)*86400000)}));
+}
+export function moveCue(cue,delta,duration,mode="move"){
+ const max=Math.min(3600,Number(duration));
+ if(!Number.isFinite(max)||max<=0||!Number.isFinite(delta)||!Number.isFinite(cue.start)||!Number.isFinite(cue.end)||cue.start<0||cue.end<=cue.start||cue.end>max)return {...cue};
+ const round=v=>Math.round(v*10)/10,min=Math.min(.1,max,cue.end-cue.start);
+ if(mode==="start")return {...cue,start:Math.min(cue.end-min,Math.max(0,round(cue.start+delta)))};
+ if(mode==="end")return {...cue,end:Math.min(max,Math.max(cue.start+min,round(cue.end+delta)))};
+ const start=Math.min(max-(cue.end-cue.start),Math.max(0,round(cue.start+delta)));
+ return {...cue,start,end:Math.min(max,start+(cue.end-cue.start))};
+}

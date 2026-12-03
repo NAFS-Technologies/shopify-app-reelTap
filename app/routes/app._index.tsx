@@ -1,39 +1,24 @@
-import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
-import { authenticate } from "../shopify.server";
+import type {LoaderFunctionArgs} from "react-router";
+import {useLoaderData} from "react-router";
+import {authenticate} from "../shopify.server";
 import {report} from "../reeltap/analytics.server";
-import { listVideos, videoView } from "../reeltap/shopify-content.server";
+import {listVideos,videoView} from "../reeltap/shopify-content.server";
+import {listWidgets} from "../reeltap/widget.server";
+import {engagementTrend} from "../reeltap/overview.server";
+import EngagementTrend from "../reeltap/EngagementTrend";
+import db from "../db.server";
 export async function loader({request}:LoaderFunctionArgs){
-  const {admin,session}=await authenticate.admin(request);
-  const [page,stats]=await Promise.all([listVideos(admin),report(session.shop,30)]);
-  return {videos:page.nodes.map(videoView),more:page.pageInfo.hasNextPage,stats};
+ const {admin,session}=await authenticate.admin(request),shop=session.shop;
+ const [page,stats,trend,widgets,setup,pending,privacy,issues]=await Promise.all([listVideos(admin),report(shop,30),engagementTrend(shop),listWidgets(admin),db.reelOnboarding.findUnique({where:{shop}}),db.reelSubmission.count({where:{shop,status:"pending"}}),db.reelPrivacyRequest.count({where:{shop,resolvedAt:null}}),db.reelOperation.count({where:{shop,status:{not:"ok"}}})]);
+ return {videos:page.nodes.map(videoView),more:page.pageInfo.hasNextPage,stats,trend,hasWidget:widgets.items.length>0,setupComplete:Boolean(setup?.placementConfirmed&&setup.shoppingConfirmed),pending,privacy,issues};
 }
 export default function Overview(){
-  const {videos,more,stats}=useLoaderData<typeof loader>();
-  const published=videos.filter(v=>v.published).length;
-  return <s-page heading="ReelTap">
-    <s-button slot="primary-action" variant="primary" href="/app/import">Add videos</s-button>
-    <s-section heading="Your video commerce workspace">
-      <s-paragraph>Manage content, merchandising and performance in one place.</s-paragraph>
-      <s-stack direction="inline" gap="base">
-        <s-button href="/app/videos" variant="primary">Manage videos</s-button>
-        <s-button href="/app/onboarding">Guided setup</s-button>
-      </s-stack>
-    </s-section>
-    <s-section heading={more?"Latest library entries (first 50)":"Video library"}>
-      <s-stack direction="inline" gap="large">
-        <s-box padding="base" borderWidth="base" borderRadius="base"><s-heading>{videos.length} videos</s-heading></s-box>
-        <s-box padding="base" borderWidth="base" borderRadius="base"><s-heading>{published} published</s-heading></s-box>
-        <s-box padding="base" borderWidth="base" borderRadius="base"><s-heading>{videos.length-published} drafts</s-heading></s-box>
-      </s-stack>
-    </s-section>
-    <s-section heading="Performance · last 30 days"><div className="rt-kpis">{[["Player opens",stats.counts.open||0],["Items added",stats.counts.add_to_cart||0],["Tagged paid orders",stats.orders]].map(([name,value])=><div className="rt-kpi" key={name}><span>{name}</span><strong>{Number(value).toLocaleString()}</strong></div>)}{stats.sales.map(s=><div key={s.currency} className="rt-kpi"><span>Attributed merchandise · {s.currency}</span><strong>{s.amount.toLocaleString(undefined,{style:"currency",currency:s.currency})}</strong></div>)}</div><s-link href="/app/analytics">View analytics</s-link></s-section>
-    <s-section heading="Setup checklist"><s-link href="/app/onboarding">Continue guided setup</s-link>
-      <s-ordered-list>
-        <s-list-item>{videos.length?"Video library created":"Import your first video"} · <s-link href="/app/import">Add videos</s-link></s-list-item>
-        <s-list-item>{published?"Published videos available":"Tag products and publish"} · <s-link href="/app/videos">Manage library</s-link></s-list-item>
-        <s-list-item>Set up storefront placement · <s-link href="/app/additional">Widgets</s-link></s-list-item>
-      </s-ordered-list>
-    </s-section>
-  </s-page>;
+ const d=useLoaderData<typeof loader>(),published=d.videos.filter(v=>v.published).length,drafts=d.videos.length-published;
+ const kpis=[["Attributed merchandise",d.stats.sales.map(s=>s.amount.toLocaleString(undefined,{style:"currency",currency:s.currency})).join(" · ")||"—"],["Player opens",(d.stats.counts.open||0).toLocaleString()],["Items added",(d.stats.counts.add_to_cart||0).toLocaleString()],[d.more?"Published · first 50":"Published videos",published.toLocaleString()]];
+ const attention=[{n:drafts,label:d.more?"Drafts in this batch":"Draft videos",url:"/app/videos?status=draft"},{n:d.pending,label:"Submissions to review",url:"/app/creators"},{n:d.privacy,label:"Open privacy requests",url:"/app/privacy"},{n:d.issues,label:"Operational checks needing attention",url:"/app/health"}].filter(a=>a.n>0);
+ return <s-page heading="Overview"><s-button slot="primary-action" variant="primary" href="/app/import">Add videos</s-button>
+ {!d.setupComplete&&<s-section heading="Publish your first shoppable video"><div className="rt-setup-steps">{[{label:"Add a video",done:d.videos.length>0,url:"/app/import"},{label:"Tag and publish",done:published>0,url:"/app/videos"},{label:"Place in your store",done:d.setupComplete,url:"/app/onboarding"}].map((step,i)=><a key={step.label} href={step.url}><span className="rt-step-number">{step.done?"✓":i+1}</span><span>{step.label}</span><span aria-hidden="true">›</span></a>)}</div><s-link href="/app/onboarding">Guided setup</s-link></s-section>}
+ <s-section heading="Performance · last 30 days"><div className="rt-kpis">{kpis.map(([label,value])=><div key={label} className="rt-kpi"><span>{label}</span><strong>{value}</strong></div>)}</div><div className="rt-section-head"><h3>Player opens · last 28 complete UTC days</h3><s-link href="/app/analytics">View analytics</s-link></div><EngagementTrend points={d.trend}/></s-section>
+ <s-section heading="Needs attention">{attention.length?<div className="rt-action-list">{attention.map(a=><a key={a.url} href={a.url}><span>{a.label}</span><strong>{a.n}</strong><span aria-hidden="true">›</span></a>)}</div>:<s-paragraph>No outstanding items in the available checks.</s-paragraph>}<s-link href="/app/reports">View reports and inbox</s-link></s-section>
+ <s-section heading="Your store"><div className="rt-action-list"><a href="/app/additional"><span>{d.hasWidget?"Manage widgets":"Create your first widget"}</span><span aria-hidden="true">›</span></a><a href="/app/coverage"><span>Product video coverage</span><span aria-hidden="true">›</span></a><a href="/app/videos"><span>Video library</span><span aria-hidden="true">›</span></a></div></s-section></s-page>;
 }
