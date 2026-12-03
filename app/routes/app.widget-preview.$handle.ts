@@ -7,5 +7,5 @@ export async function loader({request,params}:LoaderFunctionArgs){
  const video=await getVideo(admin,params.handle||"");
  if(!video?.published)return Response.json({error:"Published video not available."},{headers:{"Cache-Control":"no-store"}});
  const [preview,products]=await Promise.all([videoPreview(admin,video),productNames(admin,video.products)]);
- return Response.json({handle:video.handle,title:video.title,platform:video.platform,original:video.permalink,preview,products:video.products.map(id=>products[id]||"Tagged product")},{headers:{"Cache-Control":"no-store"}});
+ return Response.json({handle:video.handle,title:video.title,platform:video.platform,original:video.permalink,captions:video.captions,preview,products:video.products.map(id=>products[id]||"Tagged product")},{headers:{"Cache-Control":"no-store"}});
 }

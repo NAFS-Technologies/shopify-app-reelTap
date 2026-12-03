@@ -39,3 +39,11 @@ export function trimAtPlayhead(cue,time,duration,edge){
  if(!Number.isFinite(time))return {...cue};
  return moveCue(cue,time-cue[edge],duration,edge);
 }
+
+export function widgetDraftSignature(title,handle,settings){return JSON.stringify([title,handle,settings]);}
+export function previewSelection(playlist,defaultVideos,selection){
+ if(!playlist)return {state:defaultVideos.length?"ready":"empty",videos:defaultVideos};
+ if(!selection||selection.playlist!==playlist)return {state:"loading",videos:[]};
+ if(selection.error)return {state:"error",videos:[]};
+ return {state:selection.videos.length?"ready":"empty",videos:selection.videos};
+}
