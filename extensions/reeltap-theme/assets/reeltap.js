@@ -205,7 +205,12 @@
         video.addEventListener("seeking",()=>{last=video.currentTime;});
         video.addEventListener("timeupdate",()=>{const diff=video.currentTime-last;if(!video.paused&&diff>0&&diff<2)seconds+=diff;last=video.currentTime;if(!completed&&video.duration>0&&video.currentTime>=video.duration*.95){emit("complete",videoId);completed=true;}if(seconds>=30){emit("watch",videoId,Math.floor(seconds));seconds=0;}});
         flushWatch=()=>{if(seconds>=1)emit("watch",videoId,Math.min(300,Math.floor(seconds)));seconds=0;};
-        video.addEventListener("ended",()=>{if(!mini&&(root.dataset.rtLayout==="feed"||root.dataset.rtNext==="true")&&!reduced()&&index===i)navigate(i+1);});
+        video.addEventListener("ended",()=>{
+          if(reduced()||index!==i||!dialog.open)return;
+          const autoNext=!mini&&!adding&&!bag?.open&&(root.dataset.rtLayout==="feed"||root.dataset.rtNext==="true")&&(i<slides.length-1||pageLink("next"));
+          if(autoNext){navigate(i+1);return;}
+          if(root.dataset.rtAutoplay!=="false"){video.currentTime=0;video.play().catch(()=>{});}
+        });
         if(!reduced()&&root.dataset.rtAutoplay!=="false"){video.muted=mutedPreference;video.playsInline=true;video.play().catch(()=>{if(!video.isConnected||!dialog.open||document.hidden)return;video.muted=true;video.play().catch(()=>{});});}
       }
     }
@@ -317,7 +322,7 @@
     let adding = false;
     async function addItems(items,button) {
       if(adding||cartBusy)return;
-      cartBusy=true;adding=true; button.disabled = true; status.textContent = t("adding","Adding to cart…");
+      const originalLabel=button.textContent;cartBusy=true;adding=true; button.disabled = true; button.textContent=t("adding","Adding to cart…"); status.textContent = t("adding","Adding to cart…");
       const videoId=slides[index]?.dataset.rtVideo;
       const tagged=tracking&&permission("attribution")&&videoId&&widget?items.map(item=>({...item,properties:{_reeltap_video:videoId,_reeltap_widget:widget}})):items;
       try {
@@ -331,7 +336,7 @@
         emit("add_to_cart",videoId,items.length);emitExperiment("experiment_cart",videoId);
         status.textContent = t("added","Added to cart. Continue watching or view your cart.");
       } catch { status.textContent = t("add_failed","Could not add to cart. Check availability or try again."); }
-      finally { button.disabled = false; adding=false;cartBusy=false; }
+      finally { button.textContent=originalLabel;button.disabled = false; adding=false;cartBusy=false; }
     }
     function refreshRecent(){
       if(!recent||dialog.open)return;
