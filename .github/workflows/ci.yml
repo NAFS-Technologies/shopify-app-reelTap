@@ -34,9 +34,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Report production dependency advisories
-        continue-on-error: true
+      - name: Gate high-severity production dependency advisories
         run: npm audit --omit=dev --audit-level=high
+      - name: Report development-inclusive advisories
+        continue-on-error: true
+        run: npm audit --audit-level=high
       - run: npm run setup
       - run: npm run typecheck
       - run: npm run lint
@@ -50,8 +52,9 @@ jobs:
       - run: |
           python3 -m venv /tmp/reeltap-browser
           /tmp/reeltap-browser/bin/pip install playwright==1.57.0
-          /tmp/reeltap-browser/bin/python -m playwright install --with-deps chromium
+          /tmp/reeltap-browser/bin/python -m playwright install --with-deps chromium webkit
           /tmp/reeltap-browser/bin/python scripts/storefront-smoke.py
+          REELTAP_BROWSER=webkit /tmp/reeltap-browser/bin/python scripts/storefront-smoke.py
 
   deploy:
     name: Release ReelTap for Aura
