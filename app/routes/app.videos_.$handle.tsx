@@ -66,7 +66,7 @@ function VideoEditor({video,images,names,preview,ai}:{video:Video;images:Awaited
   async function pick(){
     try{
       const selected=await shopify.resourcePicker({type:"product",multiple:10,selectionIds:products.map(id=>({id}))});
-      if(selected){setProducts(selected.map(p=>p.id));setProductLabels(Object.fromEntries(selected.map(p=>[p.id,p.title])));setTiming(old=>old.filter(t=>selected.some(p=>p.id===t.product)));setPickerError("");}
+      if(selected){setProducts(selected.map(p=>p.id));setProductLabels(old=>({...old,...Object.fromEntries(selected.map(p=>[p.id,p.title]))}));setTiming(old=>old.filter(t=>selected.some(p=>p.id===t.product)));setPickerError("");}
     }catch{setPickerError("Unable to open the product picker. Try again.");}
   }
   return <>

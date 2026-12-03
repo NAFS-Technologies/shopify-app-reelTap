@@ -34,9 +34,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Report production dependency advisories
-        continue-on-error: true
+      - name: Gate high-severity production dependency advisories
         run: npm audit --omit=dev --audit-level=high
+      - name: Report development-inclusive advisories
+        continue-on-error: true
+        run: npm audit --audit-level=high
       - run: npm run setup
       - run: npm run typecheck
       - run: npm run lint

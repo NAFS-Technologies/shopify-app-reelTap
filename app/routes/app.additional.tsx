@@ -58,7 +58,7 @@ function Builder({preset,videos,playlists,suffix,links,onClose}:BuilderProps){
  if(!busy&&f.data&&f.data!==previous){setPrevious(f.data);if(!f.data.error&&f.data.message.startsWith("Preset saved")&&submitted){setSaved(true);setHandle(submitted.handle);setPersisted(submitted.savedSnapshot);if(snapshot===submitted.snapshot){setTitle(title.trim());setS(normalizeWidget(s));setStep(3);}}setSubmitted(null);}
  const validation=validateWidgetDraft(title,actualHandle,s),valid=validation.settings!==null;
  const submit=()=>{if(busy||!validation.settings)return;setSubmitted({handle:actualHandle,snapshot,savedSnapshot:widgetDraftSignature(title.trim(),actualHandle,validation.settings)});f.submit({intent:"save",title,handle:actualHandle,config:JSON.stringify(s),new:String(!saved)},{method:"POST"});};
- const close=()=>{if(dirty)setCloseConfirm(true);else onClose();};
+ const close=()=>{if(busy)return;if(dirty)setCloseConfirm(true);else onClose();};
  const playbackKeys=["autoplay","previews","showTitle","showCTA","autoNext","miniplayer","heroMotion"] as const;
  const advancedKeys=["experiment","prefetch","assisted"] as const;
  const checkboxLabels={autoplay:"Autoplay native videos",previews:"Muted card previews",showTitle:"Video titles",showCTA:"Shopping label",autoNext:"Advance after playback",miniplayer:"Allow mini-player",heroMotion:"Loop native hero video",experiment:"CTA experiment (consented sessions)",prefetch:"Preload next video's metadata",assisted:"Measure consented assisted checkouts"};

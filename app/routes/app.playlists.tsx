@@ -5,9 +5,9 @@ import {shiftItem} from "../reeltap/ux.mjs";
 import MediaPicker from "../reeltap/MediaPicker";
 import {requireActivePlan} from "../reeltap/pricing.server";
 import { useAppBridge } from "@shopify/app-bridge-react";
-import { useState } from "react";
+import { useState,useEffect,createElement } from "react";
 import type { ActionFunctionArgs,LoaderFunctionArgs } from "react-router";
-import { useFetcher,useLoaderData } from "react-router";
+import { useFetcher,useLoaderData,useBlocker } from "react-router";
 import { authenticate } from "../shopify.server";
 import { listPlaylists,playlistView,listVideos,videoView,savePlaylist,deletePlaylist,smartVideos } from "../reeltap/shopify-content.server";
 export async function loader({request}:LoaderFunctionArgs){
@@ -45,12 +45,20 @@ function Editor({playlist,videos,onCancel}:{playlist:Playlist|null;videos:Video[
   const [dragId,setDragId]=useState<string|null>(null);
   const [browse,setBrowse]=useState(false),[extraNames,setExtraNames]=useState<Record<string,string>>({});
   const [rule,setRule]=useState(playlist?.rule||"manual"),[ruleValue,setRuleValue]=useState(playlist?.ruleValue||"");
+  const snapshot=JSON.stringify([title,handle,ids,rule,ruleValue]),[saved,setSaved]=useState(snapshot),[submitted,setSubmitted]=useState<{snapshot:string;previous:typeof f.data}|null>(null),[exists,setExists]=useState(Boolean(playlist)),[discardConfirm,setDiscardConfirm]=useState(false);
+  if(!busy&&f.data&&submitted&&f.data!==submitted.previous){if(!f.data.error){setSaved(submitted.snapshot);setExists(true);}setSubmitted(null);}
+  const dirty=snapshot!==saved,blocker=useBlocker(dirty||busy);
+  useEffect(()=>{void(dirty?shopify.saveBar.show("reeltap-playlist-save"):shopify.saveBar.hide("reeltap-playlist-save")).catch(()=>{});},[dirty,shopify]);
+  useEffect(()=>()=>{void shopify.saveBar.hide("reeltap-playlist-save").catch(()=>{});},[shopify]);
+  useEffect(()=>{if(!dirty&&!busy)return;const listener=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};window.addEventListener("beforeunload",listener);return()=>window.removeEventListener("beforeunload",listener);},[dirty,busy]);
+  const submit=()=>{if(busy||!title.trim()||!handle.trim())return;setSubmitted({snapshot,previous:f.data});f.submit({intent:"save",title,handle,videos:JSON.stringify(ids),new:String(!exists),rule,ruleValue},{method:"POST"});};
+  const close=()=>{if(busy)return;if(dirty)setDiscardConfirm(true);else onCancel();};
   const names=new Map([...videos.map(v=>[v.id,v.title+(v.published?"":" (draft)")] as const),...Object.entries(extraNames)]);
   const move=(i:number,by:number)=>setIds(old=>shiftItem(old,i,i+by));
-  return <s-section heading={playlist?"Edit playlist":"Create playlist"}>
+  return <s-section heading={exists?"Edit playlist":"Create playlist"}>{createElement("ui-save-bar",{id:"reeltap-playlist-save"},createElement("button",{variant:"primary",disabled:busy||!title.trim()||!handle.trim(),onClick:submit} as {variant:string;disabled:boolean;onClick:()=>void},"Save"),createElement("button",{disabled:busy,onClick:()=>setDiscardConfirm(true)},"Discard"))}{blocker.state==="blocked"&&<s-banner tone="warning">Unsaved playlist changes. <s-button onClick={()=>blocker.reset()}>Keep editing</s-button><s-button disabled={busy} onClick={()=>{void shopify.saveBar.hide("reeltap-playlist-save").catch(()=>{});blocker.proceed();}}>Discard and leave</s-button></s-banner>}
     <s-stack direction="block" gap="base">
       <s-text-field label="Title" value={title} onInput={e=>setTitle(e.currentTarget.value)}/>
-      <s-text-field label="Storefront handle" value={handle} disabled={Boolean(playlist)} onInput={e=>setHandle(e.currentTarget.value)} placeholder="new-arrivals"/>
+      <s-text-field label="Storefront handle" value={handle} disabled={exists} onInput={e=>setHandle(e.currentTarget.value)} placeholder="new-arrivals"/>
       <s-select label="Playlist type" value={rule} onChange={e=>{setRule(e.currentTarget.value);setRuleValue("");}}><s-option value="manual">Manual</s-option><s-option value="latest">Latest published videos</s-option><s-option value="label">Collection label</s-option><s-option value="product">Tagged product</s-option><s-option value="collection">Shopify collection</s-option><s-option value="trending">Trending (last 7 days)</s-option><s-option value="creator">Creator</s-option><s-option value="best_selling">Most tagged items sold (30 days)</s-option></s-select>
       {["label","creator"].includes(rule)&&<s-text-field label={rule==="creator"?"Creator name":"Collection label"} value={ruleValue} onInput={e=>setRuleValue(e.currentTarget.value)}/>}
       {rule==="collection"&&<s-stack direction="inline" gap="base"><s-button onClick={async()=>{const selected=await shopify.resourcePicker({type:"collection",multiple:false});if(selected?.[0])setRuleValue(selected[0].id);}}>Choose collection</s-button><s-text>{ruleValue?"Collection selected":"No collection selected"}</s-text></s-stack>}
@@ -64,8 +72,8 @@ function Editor({playlist,videos,onCancel}:{playlist:Playlist|null;videos:Video[
       </s-stack>
       {ids.map((id,i)=><div key={id} className="rt-reorder-row" draggable onDragStart={e=>{setDragId(id);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",id);}} onDragEnd={()=>setDragId(null)} onDragOver={e=>{if(dragId)e.preventDefault();}} onDrop={e=>{e.preventDefault();if(dragId)setIds(old=>shiftItem(old,old.indexOf(dragId),i));setDragId(null);}}><s-stack direction="inline" gap="base"><s-text>{i+1}. {names.get(id)||"Video "+id.split("/").pop()}</s-text><s-button disabled={i===0} onClick={()=>move(i,-1)}>Move up</s-button><s-button disabled={i===ids.length-1} onClick={()=>move(i,1)}>Move down</s-button><s-button onClick={()=>setIds(ids.filter(item=>item!==id))}>Remove</s-button></s-stack></div>)}
       </>}
-      <s-stack direction="inline" gap="base"><s-button variant="primary" disabled={busy||!title.trim()||!handle.trim()} onClick={()=>f.submit({intent:"save",title,handle,videos:JSON.stringify(ids),new:String(!playlist),rule,ruleValue},{method:"POST"})}>Save playlist</s-button><s-button onClick={onCancel}>Close editor</s-button>{playlist&&<s-button onClick={()=>setConfirm(true)}>Delete playlist</s-button>}</s-stack>
-      {confirm&&playlist&&<s-banner tone="warning">Delete this playlist? Its videos will remain in the library. <s-button disabled={busy} onClick={()=>f.submit({intent:"delete",handle:playlist.handle},{method:"POST"})}>Confirm deletion</s-button></s-banner>}
+      <s-stack direction="inline" gap="base"><s-button variant="primary" disabled={busy||!title.trim()||!handle.trim()} onClick={submit}>Save playlist</s-button><s-button disabled={busy} onClick={close}>Close editor</s-button>{playlist&&<s-button disabled={busy} onClick={()=>setConfirm(true)}>Delete playlist</s-button>}</s-stack>
+      {discardConfirm&&<s-banner tone="warning">Discard unsaved playlist changes? <s-button disabled={busy} onClick={onCancel}>Discard</s-button><s-button onClick={()=>setDiscardConfirm(false)}>Keep editing</s-button></s-banner>}{confirm&&playlist&&<s-banner tone="warning">Delete this playlist? Its videos will remain in the library. <s-button disabled={busy} onClick={()=>f.submit({intent:"delete",handle},{method:"POST"})}>Confirm deletion</s-button></s-banner>}
       {f.data&&<s-banner tone={f.data.error?"critical":"success"}>{f.data.message}</s-banner>}
     </s-stack>
   </s-section>;
@@ -73,13 +81,13 @@ function Editor({playlist,videos,onCancel}:{playlist:Playlist|null;videos:Video[
 export default function Playlists(){
   const {playlists,videos,covers,more,morePlaylists}=useLoaderData<typeof loader>(),[editing,setEditing]=useState<string|null>(null);
   const current=playlists.find(p=>p.handle===editing);
-  return <s-page heading="Playlists"><WorkspaceNav area="videos"/><s-button slot="primary-action" variant="primary" onClick={()=>setEditing("new")}>Create playlist</s-button>
-    <s-section>
+  return <s-page heading="Playlists"><WorkspaceNav area="videos"/>{!editing&&<s-button slot="primary-action" variant="primary" onClick={()=>setEditing("new")}>Create playlist</s-button>}
+    {!editing&&<s-section>
       <s-paragraph>Curate videos for any widget.</s-paragraph>
       {more&&<s-banner tone="info">Library picker previews the first 250 videos; use search for more.</s-banner>}
       {morePlaylists&&<s-banner tone="info">The first 50 playlists are shown.</s-banner>}
       {playlists.length?<div className="rt-playlist-grid">{playlists.map(p=><button type="button" className="rt-template-tile" key={p.id} onClick={()=>setEditing(p.handle)}><div className="rt-playlist-covers">{[0,1,2].map(i=><div key={i}>{covers[p.videos[i]]?<img src={covers[p.videos[i]]} alt="" loading="lazy"/>:<span aria-hidden="true">▶</span>}</div>)}</div><strong>{p.title}</strong><span>{p.videos.length} videos · {p.rule==="manual"?"Curated":"Smart"}</span></button>)}</div>:<div className="rt-empty"><h3>No playlists yet</h3><p>Group your videos into curated or automatic collections.</p><s-button variant="primary" onClick={()=>setEditing("new")}>Create playlist</s-button></div>}
-    </s-section>
+    </s-section>}
     {(editing==="new"||current)&&<Editor key={editing} playlist={current||null} videos={videos} onCancel={()=>setEditing(null)}/>}
   </s-page>;
 }

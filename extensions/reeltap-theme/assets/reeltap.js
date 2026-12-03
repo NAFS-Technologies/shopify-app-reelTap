@@ -2,8 +2,8 @@
   if (window.__reeltapInitialized) return;
   window.__reeltapInitialized = true;
   const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let cartRevision=0,cartBusy=false,activeDialog = null, savedOverflow = "", sharedOpened=false, privacyRequested=false, activePreview=null, mutedPreference=true;
-  const stopPreview=()=>{if(activePreview){activePreview.pause();activePreview.remove();activePreview=null;}};
+  let cartRevision=0,cartBusy=false,activeDialog = null, savedOverflow = "", sharedOpened=false, privacyRequested=false, activePreview=null, mutedPreference=true, captionsPreference=false;
+  const stopPreview=()=>{if(activePreview){const video=activePreview;activePreview=null;video.pause();video.removeAttribute("src");video.load();video.remove();}};
   const resumePositions=new Map();
   const permission=(purpose)=>{
     try{
@@ -69,6 +69,9 @@
       if(cartMode==="events")document.dispatchEvent(new CustomEvent("cart:refresh",{bubbles:true,detail:{cart,source:"reeltap"}}));
     }
     let bagEpoch=0;
+    const syncCartEvent=event=>{const cart=event.detail?.cart;if(!cart||!Number.isSafeInteger(cart.item_count))return;bagEpoch++;updateBagCount(cart);if(dialog.open&&bag?.open)renderBag(cart);};
+    document.addEventListener("reeltap:cart-updated",syncCartEvent);
+    root.addEventListener("reeltap:dispose",()=>document.removeEventListener("reeltap:cart-updated",syncCartEvent),{once:true});
 
     function syncShopping(){
       if(!immersive)return;
@@ -155,7 +158,7 @@
       try{
         const r=await fetch(cartRoot()+"cart/change.js",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({id:key,quantity,...sectionFields()})});
         if(!r.ok)throw new Error("Cart update failed");
-        const cart=await r.json();updateBagCount(cart);if(dialog.open&&bag?.open)renderBag(cart);refreshThemeCart(cart.sections,cart);if(revision===viewRevision&&dialog.open)status.textContent=t("cart_updated","Cart updated.");
+        const cart=await r.json();refreshThemeCart(cart.sections,cart);if(revision===viewRevision&&dialog.open)status.textContent=t("cart_updated","Cart updated.");
         if(revision===viewRevision&&dialog.open&&bag?.open)bag.querySelector("summary")?.focus();
       }catch{if(revision===viewRevision&&dialog.open)status.textContent=t("cart_error","Could not update cart.");}
       finally{cartRevision++;cartBusy=false;adding=false;button.disabled=false;}
@@ -164,7 +167,7 @@
       if(bagToggle)bagToggle.setAttribute("aria-expanded",String(bag.open));
       if(!bag.open)return;
       const epoch=++bagEpoch,version=cartRevision;
-      cartRequest().then(cart=>{if(epoch===bagEpoch&&version===cartRevision&&!cartBusy&&bag.open)renderBag(cart);}).catch(()=>{if(epoch===bagEpoch&&bagBody)bagBody.textContent=t("cart_unavailable","Cart unavailable. Open your cart to continue.");});
+      cartRequest().then(cart=>{if(epoch===bagEpoch&&version===cartRevision&&!cartBusy&&bag.open)renderBag(cart);}).catch(()=>{if(epoch===bagEpoch&&version===cartRevision&&!cartBusy&&bag.open&&bagBody)bagBody.textContent=t("cart_unavailable","Cart unavailable. Open your cart to continue.");});
     });
     let index = 0, trigger = null, touch = null, flushWatch = () => {}, disposeProvider=()=>{};
     const tracking=root.dataset.rtTracking==="true";let widget=root.dataset.rtWidget;
@@ -264,7 +267,7 @@
         let timing=[],captions=[];
         try{timing=JSON.parse(media.dataset.rtTiming||"[]")||[];captions=JSON.parse(media.dataset.rtCaptions||"[]")||[];}catch{}
         if(captions.length&&typeof VTTCue!=="undefined"){
-          try{const track=video.addTextTrack("captions","Captions");track.mode="hidden";for(const cue of captions)track.addCue(new VTTCue(cue.start,cue.end,cue.text));const toggle=document.createElement("button");toggle.type="button";toggle.className="rt-cc";toggle.textContent="CC";toggle.setAttribute("aria-label",t("captions","Toggle captions"));toggle.setAttribute("aria-pressed","false");toggle.addEventListener("click",()=>{track.mode=track.mode==="showing"?"hidden":"showing";toggle.setAttribute("aria-pressed",String(track.mode==="showing"));});media.append(toggle);}catch{}
+          try{const track=video.addTextTrack("captions","Captions");track.mode=captionsPreference?"showing":"hidden";for(const cue of captions)track.addCue(new VTTCue(cue.start,cue.end,cue.text));const toggle=document.createElement("button");toggle.type="button";toggle.className="rt-cc";toggle.textContent="CC";toggle.setAttribute("aria-label",t("captions","Toggle captions"));toggle.setAttribute("aria-pressed",String(captionsPreference));toggle.addEventListener("click",()=>{track.mode=track.mode==="showing"?"hidden":"showing";captionsPreference=track.mode==="showing";toggle.setAttribute("aria-pressed",String(captionsPreference));});media.append(toggle);}catch{}
         }
         const markers=timing.map(cue=>{const product=[...content.querySelectorAll("[data-rt-product]")].find(p=>p.dataset.rtProduct===cue.product);if(!product)return null;const button=document.createElement("button");button.type="button";button.className="rt-hotspot";button.textContent="+";button.hidden=true;button.setAttribute("aria-label",t("shop_product","Shop")+" "+(product.querySelector("a")?.textContent||"product").trim());button.style.left=cue.x+"%";button.style.top=cue.y+"%";button.addEventListener("click",()=>{setShopping(true);product.querySelector("a")?.focus();product.scrollIntoView({block:"nearest"});emit("product_click",videoId);});media.append(button);return {cue,button,product};}).filter(Boolean);
         const updateCues=()=>{const bounds=video.getBoundingClientRect(),outer=media.getBoundingClientRect(),ratio=video.videoWidth&&video.videoHeight?Math.min(bounds.width/video.videoWidth,bounds.height/video.videoHeight):0;for(const m of markers){if(ratio){const width=video.videoWidth*ratio,height=video.videoHeight*ratio;m.button.style.left=(bounds.left-outer.left+(bounds.width-width)/2+width*m.cue.x/100)+"px";m.button.style.top=(bounds.top-outer.top+(bounds.height-height)/2+height*m.cue.y/100)+"px";}const visible=video.currentTime>=m.cue.start&&video.currentTime<m.cue.end;m.button.hidden=!visible&&document.activeElement!==m.button;}for(const product of content.querySelectorAll("[data-rt-product]"))product.classList.toggle("rt-highlight",markers.some(m=>m.product===product&&!m.button.hidden));};
@@ -279,12 +282,12 @@
         video.addEventListener("timeupdate",()=>{const diff=video.currentTime-last;if(!video.paused&&diff>0&&diff<2)seconds+=diff;last=video.currentTime;if(!completed&&video.duration>0&&video.currentTime>=video.duration*.95){emit("complete",videoId);completed=true;}if(seconds>=30){emit("watch",videoId,Math.floor(seconds));seconds=0;}});
         flushWatch=()=>{if(seconds>=1)emit("watch",videoId,Math.min(300,Math.floor(seconds)));seconds=0;};
         video.addEventListener("ended",()=>{
-          if(reduced()||document.hidden||index!==i||!dialog.open)return;
+          if(reduced()||document.hidden||index!==i||!dialog.open||!video.isConnected)return;
           const autoNext=!mini&&!adding&&!shopping&&!bag?.open&&(root.dataset.rtLayout==="feed"||root.dataset.rtNext==="true")&&(i<slides.length-1||pageLink("next"));
           if(autoNext){navigate(i+1);return;}
-          if(root.dataset.rtAutoplay!=="false"){video.currentTime=0;video.play().catch(()=>{});}
+          if(!shopping&&!adding&&!bag?.open&&root.dataset.rtAutoplay!=="false"){video.currentTime=0;video.play().catch(()=>{});}
         });
-        if(!document.hidden&&!reduced()&&root.dataset.rtAutoplay!=="false"){video.muted=mutedPreference;video.playsInline=true;video.play().catch(()=>{if(!video.isConnected||!dialog.open||document.hidden)return;video.muted=true;video.play().catch(()=>{});});}
+        if(!reduced()&&!document.hidden&&root.dataset.rtAutoplay!=="false"){video.muted=mutedPreference;video.playsInline=true;video.play().catch(()=>{if(!video.isConnected||!dialog.open||document.hidden)return;video.muted=true;video.play().catch(()=>{});});}
       }
     }
     async function navigate(i){
@@ -345,7 +348,7 @@
       else if(target.hasAttribute("data-rt-bag-toggle")){setShopping(true);if(bag){bag.open=!bag.open;syncShopping();if(bag.open)bag.querySelector("summary")?.focus();else bagToggle?.focus();}}
       else if (target.hasAttribute("data-rt-close")) dialog.close();
       else if(target.hasAttribute("data-rt-share")){
-        const url=new URL(currentPage);url.searchParams.set("reeltap",slides[index].dataset.rtVideo);if(navigator.share)navigator.share({url:url.href}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(url.href).then(()=>{status.textContent=t("copied","Video link copied.");}).catch(()=>{status.textContent=t("copy_failed","Could not copy video link.");});
+        const url=new URL(currentPage),revision=viewRevision;url.searchParams.set("reeltap",slides[index].dataset.rtVideo);if(navigator.share)navigator.share({url:url.href}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(url.href).then(()=>{if(revision===viewRevision&&dialog.open)status.textContent=t("copied","Video link copied.");}).catch(()=>{if(revision===viewRevision&&dialog.open)status.textContent=t("copy_failed","Could not copy video link.");});
       }
       else if (target.hasAttribute("data-rt-prev")) navigate(index - 1);
       else if (target.hasAttribute("data-rt-next")) navigate(index + 1);
@@ -370,8 +373,8 @@
           const message=e=>{
             if(e.origin!==origin||e.source!==iframe.contentWindow||!e.data||e.data["x-tiktok-player"]!==true)return;
             const {type,value}=e.data;
-            if(type==="onPlayerReady"){if(dialog.open&&!document.hidden&&!reduced()&&root.dataset.rtAutoplay!=="false"){send("mute");send("play");}}
-            else if(type==="onStateChange"){playing=value===1;if(playing&&!started){started=true;emit("play",videoId);}if(value===0&&!complete){complete=true;emit("complete",videoId);if(progress)progress.value=100;}}
+            if(type==="onPlayerReady"){if(!document.hidden&&dialog.open&&iframe.isConnected&&!reduced()&&root.dataset.rtAutoplay!=="false"){send("mute");send("play");}else send("pause");}
+            else if(type==="onStateChange"){playing=value===1;if(playing&&(document.hidden||!dialog.open||!iframe.isConnected)){send("pause");playing=false;}if(playing&&!started){started=true;emit("play",videoId);}if(value===0&&!complete){complete=true;emit("complete",videoId);if(progress)progress.value=100;}}
             else if(type==="onCurrentTime"&&Number.isFinite(value?.currentTime)){const diff=value.currentTime-last;if(playing&&diff>0&&diff<2)seconds+=diff;last=value.currentTime;if(progress&&Number.isFinite(value.duration)&&value.duration>0)progress.value=100*value.currentTime/value.duration;if(seconds>=30){emit("watch",videoId,Math.floor(seconds));seconds=0;}}
             else if(type==="onPlayerError")status.textContent=t("social_error","TikTok could not play this video. Use the original video link.");
           };
@@ -387,8 +390,8 @@
       if (event.key === "ArrowLeft" || event.key === "ArrowUp") { event.preventDefault(); navigate(index + (event.key==="ArrowLeft"&&root.dir==="rtl"?1:-1)); }
       if (event.key === "ArrowRight" || event.key === "ArrowDown") { event.preventDefault(); navigate(index + (event.key==="ArrowRight"&&root.dir==="rtl"?-1:1)); }
     });
-    content.addEventListener("touchstart", event => { if (event.target.closest(".rt-media") && !event.target.closest("button,a,iframe")) touch = {x:event.changedTouches[0].clientX,y:event.changedTouches[0].clientY}; else touch = null; }, {passive:true});
-    content.addEventListener("touchend", event => { if (!touch) return; const t = event.changedTouches[0], dy = t.clientY - touch.y, dx = t.clientX - touch.x; touch = null; if (Math.abs(dy)>75 && Math.abs(dy)>Math.abs(dx)*1.5) navigate(index + (dy<0?1:-1)); }, {passive:true});
+    content.addEventListener("touchstart", event => { if ((!event.touches||event.touches.length===1)&&event.changedTouches?.length&&event.target.closest(".rt-media") && !event.target.closest("button,a,iframe")) touch = {x:event.changedTouches[0].clientX,y:event.changedTouches[0].clientY}; else touch = null; }, {passive:true});
+    content.addEventListener("touchend", event => { if (!touch||!event.changedTouches.length) {touch=null;return;} const t = event.changedTouches[0], dy = t.clientY - touch.y, dx = t.clientX - touch.x; touch = null; if (Math.abs(dy)>75 && Math.abs(dy)>Math.abs(dx)*1.5) navigate(index + (dy<0?1:-1)); }, {passive:true});
     content.addEventListener("touchcancel", () => { touch = null; });
     content.addEventListener("submit", async event => {
       const form = event.target;
@@ -410,7 +413,6 @@
         if (!res.ok) throw new Error("Cart request failed");
         const added=await res.json().catch(()=>null);
         const cart = await fetch(rootUrl + "cart.js").then(r => r.ok ? r.json() : null).catch(() => null);
-        if(cart){updateBagCount(cart);if(bag?.open)renderBag(cart);}
         refreshThemeCart(added?.sections,cart);
         if(originalWidget===widget)emit("add_to_cart",videoId,items.length);if(originalExperiment&&originalExperiment===experiment?.id)emitExperiment("experiment_cart",videoId);
         if(revision===viewRevision&&dialog.open)status.textContent = t("added","Added to cart. Continue watching or view your cart.");
@@ -435,7 +437,7 @@
     root.addEventListener("reeltap:dispose",()=>{document.removeEventListener("visitorConsentCollected",historyConsent);document.removeEventListener("reeltap:privacy-ready",historyConsent);document.removeEventListener("reeltap:recent-changed",refreshRecent);},{once:true});
     refreshRecent();
     root.addEventListener("reeltap:pause-prefetch",releasePrefetch);
-    root.addEventListener("reeltap:dispose", () => {pageRequest?.abort(); if(dialog.open) dialog.close(); });
+    root.addEventListener("reeltap:dispose", () => {pageRequest?.abort(); if(dialog.open){dialog.close();clear();if(activeDialog===dialog){document.documentElement.style.overflow=savedOverflow;activeDialog=null;}} });
     if(!sharedOpened&&!window.Shopify?.designMode&&root.querySelector("[data-rt-open]")){const id=new URL(location.href).searchParams.get("reeltap");const card=[...root.querySelectorAll("[data-rt-open]")].find(c=>!c.hidden&&c.dataset.rtVideo===id);if(card){sharedOpened=true;card.click();}}
   }
   function init(scope = document) { scope.querySelectorAll("[data-reeltap]").forEach(setup); }

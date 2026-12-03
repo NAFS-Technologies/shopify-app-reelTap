@@ -29,12 +29,13 @@
 {% if rt_layout == "pdp" %}{% assign rt_product_only = true %}{% endif %}
 {% if rt_layout == "hero" and preset.heroMotion %}{% assign rt_previews = true %}{% endif %}
 {% assign curated_handle = block.settings.playlist_handle | strip | downcase %}
-{% if preset != blank and preset.playlist != blank %}{% assign curated_handle = preset.playlist %}{% endif %}
+{% if preset != blank %}{% assign curated_handle = preset.playlist | default: "" %}{% endif %}
 {% if curated_handle != blank %}
   {% assign curated = shop.metaobjects["$app:reeltap_playlist"][curated_handle] %}
   {% assign entries = curated.videos.value %}
 {% endif %}
 {% assign playlist = block.settings.playlist | strip | downcase %}
+{% if preset != blank %}{% assign playlist = "" %}{% endif %}
 {% assign rt_indexed = false %}
 {% if rt_product_only and product != blank and curated_handle == blank %}
   {% assign index_handle = 'product-' | append: product.id %}
