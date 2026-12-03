@@ -100,10 +100,10 @@
   {% if count > 0 %}
     <dialog class="rt-dialog rt-immersive" aria-label="{{ 'reeltap.watch_shop' | t | escape }}">
       <div class="rt-toolbar">
-        <button type="button" data-rt-prev aria-label="{{ 'reeltap.previous' | t | escape }}">←</button>
+        <button type="button" data-rt-prev aria-label="{{ 'reeltap.previous' | t | escape }}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <span data-rt-position aria-live="polite"></span>
-        <button type="button" data-rt-share aria-label="{{ 'reeltap.share' | t | escape }}">{{ 'reeltap.share' | t | escape }}</button>
-        <button type="button" data-rt-next aria-label="{{ 'reeltap.next' | t | escape }}">→</button>
+        <button type="button" data-rt-next aria-label="{{ 'reeltap.next' | t | escape }}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" data-rt-share aria-label="{{ 'reeltap.share' | t | escape }}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 15V3m-4 4 4-4 4 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         {% if preset.miniplayer %}<button type="button" data-rt-minimize aria-label="{{ 'reeltap.minimize' | t | escape }}" hidden>−</button><button type="button" data-rt-restore aria-label="{{ 'reeltap.restore' | t | escape }}" hidden>↗</button>{% endif %}
         <button type="button" class="rt-player-bag-button" data-rt-bag-toggle aria-expanded="false">{{ 'reeltap.bag' | t | escape }}</button><button type="button" data-rt-close aria-label="{{ 'reeltap.close' | t | escape }}">×</button>
       </div>
