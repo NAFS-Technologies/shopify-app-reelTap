@@ -22,7 +22,9 @@ export default function StorefrontCanvas({settings:s,device,videos}:{settings:Se
  <iframe ref={frame} title={device==="mobile"?"Mobile widget appearance":"Desktop widget appearance"} sandbox="allow-same-origin" srcDoc={frameDocument} onLoad={()=>setRoot(frame.current?.contentDocument?.getElementById("preview-root")||null)} style={{width:canvasWidth,height:canvasHeight,transform:"scale("+scale+")"}}/>
  {root&&createPortal(<div className={"rt-widget rt-"+s.layout} style={style}>
  <div className="rt-heading-row"><h2>{s.heading}</h2></div>
- {videos.length?<div className="rt-track" tabIndex={0} aria-label="Video layout preview">{videos.slice(0,s.limit).map(v=><div className="rt-card" key={v.id}><span className="rt-poster">{safeCover(v.cover)?<img src={safeCover(v.cover)} alt=""/>:<span className="rt-provider">Video</span>}<span className="rt-play" aria-hidden="true">▶</span>{(s.showCTA||s.layout==="hero")&&<span className="rt-card-cta">Shop now</span>}</span>{s.showTitle&&<span className="rt-card-title">{v.title}</span>}</div>)}</div>:<p style={{padding:"16px 0",fontSize:14}}>No published videos to preview.</p>}
+ {/* Keyboard access to this overflow scroller is required even though its cards are read-only. */}
+ {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+ {videos.length?<div className="rt-track" role="region" tabIndex={0} aria-label="Scrollable video layout preview">{videos.slice(0,s.limit).map(v=><div className="rt-card" key={v.id}><span className="rt-poster">{safeCover(v.cover)?<img src={safeCover(v.cover)} alt=""/>:<span className="rt-provider">Video</span>}<span className="rt-play" aria-hidden="true">▶</span>{(s.showCTA||s.layout==="hero")&&<span className="rt-card-cta">Shop now</span>}</span>{s.showTitle&&<span className="rt-card-title">{v.title}</span>}</div>)}</div>:<p style={{padding:"16px 0",fontSize:14}}>No published videos to preview.</p>}
  </div>,root)}
  </div></div>;
 }
