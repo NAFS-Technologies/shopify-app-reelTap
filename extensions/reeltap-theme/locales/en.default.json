@@ -52,6 +52,9 @@
     "resume_previews": "Resume previews",
     "decrease": "Decrease quantity of",
     "increase": "Increase quantity of",
-    "recent_empty": "Watch a video to see it here. Recently watched uses same-tab preferences permission."
+    "recent_empty": "Watch a video to see it here. Recently watched uses same-tab preferences permission.",
+    "shop_video": "Shop this video",
+    "details": "Details",
+    "back_to_video": "Back to video"
   }
 }

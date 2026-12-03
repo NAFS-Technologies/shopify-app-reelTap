@@ -1,3 +1,5 @@
+import WorkspaceNav from "../reeltap/WorkspaceNav";
+import {useState} from "react";
 import type {LoaderFunctionArgs} from "react-router";
 import {useLoaderData} from "react-router";
 import {authenticate} from "../shopify.server";
@@ -16,6 +18,6 @@ const articles=[
  ["Troubleshooting","Check Content health and the action inbox for import/index issues. For cart incompatibility, choose the adapter appropriate to the theme. When requesting support include the affected feature, error message, browser and steps to reproduce. Never send API tokens or customer details."]
 ];
 export default function Help(){
- const {email}=useLoaderData<typeof loader>();
- return <s-page heading="Merchant help center"><s-section><s-link href="/app/onboarding">Guided setup</s-link></s-section>{articles.map(([title,body])=><s-section heading={title} key={title}><s-paragraph>{body}</s-paragraph></s-section>)}<s-section heading="Contact support">{email?<s-link href={"mailto:"+email}>{email}</s-link>:<s-paragraph>Contact the app operator through your established support channel. A public support address must be configured before launch.</s-paragraph>}</s-section></s-page>;
+ const {email}=useLoaderData<typeof loader>(),[query,setQuery]=useState("");const visible=articles.filter(article=>article.join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+ return <s-page heading="Merchant help center"><WorkspaceNav area="settings"/><s-section><label className="rt-search"><span className="rt-sr-only">Search help</span><input type="search" value={query} onChange={e=>setQuery(e.currentTarget.value)} placeholder="Search help articles"/></label><s-link href="/app/onboarding">Guided setup</s-link></s-section><s-section heading="Help articles">{visible.length?visible.map(([title,body])=><details key={title} className="rt-disclosure"><summary>{title}</summary><s-paragraph>{body}</s-paragraph></details>):<s-paragraph>No articles match this search.</s-paragraph>}</s-section><s-section heading="Contact support">{email?<s-link href={"mailto:"+email}>{email}</s-link>:<s-paragraph>Contact the app operator through your established support channel. A public support address must be configured before launch.</s-paragraph>}</s-section></s-page>;
 }

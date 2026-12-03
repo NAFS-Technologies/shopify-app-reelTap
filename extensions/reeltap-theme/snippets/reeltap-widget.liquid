@@ -1,5 +1,5 @@
 {% assign count = 0 %}
-<div class="rt-widget rt-{{ rt_layout }}" data-reeltap data-rt-section="{{ section.id | escape }}" data-rt-cart-adapter="{{ preset.cartAdapter | default: 'dawn' | escape }}" data-rt-hero-motion="{% if rt_layout == 'hero' and preset.heroMotion %}true{% else %}false{% endif %}" data-rt-prefetch="{% if preset.prefetch %}true{% else %}false{% endif %}" data-rt-assisted="{% if preset.assisted %}true{% else %}false{% endif %}" data-rt-mini="{% if preset.miniplayer %}true{% else %}false{% endif %}" {% if rtl_languages contains language %}dir="rtl"{% endif %} data-rt-strings="{{ rt_strings | escape }}" data-rt-experiment="{% if preset.experiment and rt_cta %}true{% else %}false{% endif %}" data-rt-tracking="{{ rt_tracking }}" data-rt-layout="{{ rt_layout | escape }}" data-rt-autoplay="{{ rt_autoplay }}" data-rt-previews="{{ rt_previews }}" data-rt-next="{{ rt_next }}" data-rt-widget="{{ block.id | escape }}" style="--rt-radius: {{ rt_radius }}px; --rt-mobile: {{ rt_mobile }}; --rt-desktop: {{ rt_desktop }}; --rt-bottom: {{ block.settings.floating_bottom }}px;{% if preset != blank %} --rt-gap: {{ preset.gap }}px; --rt-padding: {{ preset.padding }}px; --rt-width: {{ preset.maxWidth }}px; --rt-ratio: {{ preset.ratio }}; --rt-accent: {{ preset.accent }}; --rt-accent-text: {{ preset.accentText }}; --rt-bg: {{ preset.background }}; --rt-text: {{ preset.text }};{% endif %}" {{ block.shopify_attributes }}>
+<div class="rt-widget rt-{{ rt_layout }}" data-reeltap data-rt-section="{{ section.id | escape }}" data-rt-cart-adapter="{{ preset.cartAdapter | default: 'dawn' | escape }}" data-rt-hero-motion="{% if rt_layout == 'hero' and preset.heroMotion %}true{% else %}false{% endif %}" data-rt-prefetch="{% if preset.prefetch %}true{% else %}false{% endif %}" data-rt-assisted="{% if preset.assisted %}true{% else %}false{% endif %}" data-rt-mini="{% if preset.miniplayer %}true{% else %}false{% endif %}" {% if rtl_languages contains language %}dir="rtl"{% endif %} data-rt-strings="{{ rt_strings | escape }}" data-rt-experiment="{% if preset.experiment and rt_cta %}true{% else %}false{% endif %}" data-rt-tracking="{{ rt_tracking }}" data-rt-layout="{{ rt_layout | escape }}" data-rt-autoplay="{{ rt_autoplay }}" data-rt-previews="{{ rt_previews }}" data-rt-next="{{ rt_next }}" data-rt-widget="{{ block.id | escape }}" style="--rt-radius: {{ rt_radius }}px; --rt-mobile: {{ rt_mobile }}; --rt-desktop: {{ rt_desktop }}; --rt-bottom: {{ block.settings.floating_bottom }}px;{% if preset != blank %} --rt-gap: {{ preset.gap }}px; --rt-padding: {{ preset.padding }}px; --rt-width: {{ preset.maxWidth }}px; --rt-ratio: {{ preset.ratio }}; --rt-accent: {{ preset.accent }}; --rt-accent-text: {{ preset.accentText }}; {% unless preset.inheritTheme %}--rt-bg: {{ preset.background }}; --rt-text: {{ preset.text }};{% endunless %}{% endif %}" {{ block.shopify_attributes }}>
   <div class="rt-heading-row"><h2>{{ rt_heading | escape }}</h2>{% if rt_previews %}<button class="rt-preview-toggle" type="button" data-rt-preview-toggle aria-pressed="false" hidden>{{ 'reeltap.pause_previews' | t | escape }}</button>{% endif %}</div>
   {% if rt_layout == "recent" %}<p data-rt-recent-empty hidden>{{ 'reeltap.recent_empty' | t | escape }}</p>{% endif %}
   <div class="rt-track">
@@ -63,7 +63,7 @@
           {% if entry.products.value.size != 1 %}<h3>{{ entry.title.value | escape }}</h3>{% endif %}
           {% for tagged in entry.products.value limit: 10 %}
             {% if tagged == blank %}{% continue %}{% endif %}
-            <div class="rt-product" data-rt-product="gid://shopify/Product/{{ tagged.id }}">
+            <div class="rt-product" data-rt-title="{{ tagged.title | escape }}" data-rt-price="{{ tagged.price | money | escape }}" data-rt-default="{{ tagged.has_only_default_variant }}" data-rt-product="gid://shopify/Product/{{ tagged.id }}">
               <a href="{{ tagged.url }}" data-rt-product-link>
                 {% if tagged.featured_image %}
                   {{ tagged.featured_image | image_url: width: 320 | image_tag: loading: 'lazy', alt: '' }}
@@ -98,17 +98,19 @@
     {% endfor %}
   </div>
   {% if count > 0 %}
-    <dialog class="rt-dialog" aria-label="{{ 'reeltap.watch_shop' | t | escape }}">
+    <dialog class="rt-dialog rt-immersive" aria-label="{{ 'reeltap.watch_shop' | t | escape }}">
       <div class="rt-toolbar">
         <button type="button" data-rt-prev aria-label="{{ 'reeltap.previous' | t | escape }}">←</button>
         <span data-rt-position aria-live="polite"></span>
         <button type="button" data-rt-share aria-label="{{ 'reeltap.share' | t | escape }}">{{ 'reeltap.share' | t | escape }}</button>
         <button type="button" data-rt-next aria-label="{{ 'reeltap.next' | t | escape }}">→</button>
         {% if preset.miniplayer %}<button type="button" data-rt-minimize aria-label="{{ 'reeltap.minimize' | t | escape }}" hidden>−</button><button type="button" data-rt-restore aria-label="{{ 'reeltap.restore' | t | escape }}" hidden>↗</button>{% endif %}
-        <button type="button" data-rt-close aria-label="{{ 'reeltap.close' | t | escape }}">×</button>
+        <button type="button" class="rt-player-bag-button" data-rt-bag-toggle aria-expanded="false">{{ 'reeltap.bag' | t | escape }}</button><button type="button" data-rt-close aria-label="{{ 'reeltap.close' | t | escape }}">×</button>
       </div>
       <progress class="rt-progress" data-rt-progress max="100" value="0" aria-label="{{ 'reeltap.progress' | t | escape }}"></progress>
+      <button type="button" class="rt-shop-back" data-rt-shop-back hidden>{{ 'reeltap.back_to_video' | t | escape }}</button>
       <div data-rt-content class="rt-content"></div>
+      <div data-rt-dock class="rt-featured-dock" hidden><div data-rt-dock-info class="rt-featured-info"></div><div class="rt-dock-actions"><button type="button" data-rt-quick-add hidden>{{ 'reeltap.add' | t | escape }}</button><button type="button" data-rt-shop-toggle aria-expanded="false">{{ 'reeltap.shop_video' | t | escape }}</button></div></div>
       <details class="rt-bag"><summary>{{ 'reeltap.bag' | t | escape }}</summary><div data-rt-bag></div><a href="{{ routes.cart_url }}">{{ 'reeltap.view_cart' | t | escape }}</a></details>
       <div data-rt-status class="rt-status" role="status" aria-live="polite"></div>
     </dialog>

@@ -1,3 +1,4 @@
+import WorkspaceNav from "../reeltap/WorkspaceNav";
 import {reserveUsage} from "../reeltap/quota.server";
 import {requireActivePlan} from "../reeltap/pricing.server";
 import { useState } from "react";
@@ -34,10 +35,10 @@ export async function action({request}:ActionFunctionArgs){
 export default function Integrations(){
   const {configured,sources,sync,tiktok}=useLoaderData<typeof loader>(), f=useFetcher<typeof action>(),[username,setUsername]=useState(""),[rights,setRights]=useState(false);
   const instagramNext=f.data&&"instagramNext" in f.data?f.data.instagramNext:null,instagramSource=f.data&&"instagramSource" in f.data?f.data.instagramSource:null,tiktokNext=f.data&&"tiktokNext" in f.data?f.data.tiktokNext:null;
-  return <s-page heading="Integrations">
-    <s-section heading="Instagram">
+  return <s-page heading="Connected accounts"><WorkspaceNav area="settings"/>
+    <s-section heading="Instagram"><div className="rt-section-head"><s-badge tone={configured?"success":"warning"}>{configured?"Discovery available":"Manual imports only"}</s-badge><s-link href="/app/import?source=social">Paste a link</s-link></div>
       {sync&&<s-paragraph>Scheduled refresh: {sync.status}. Last run: {sync.lastRun?new Date(sync.lastRun).toLocaleString():"Not yet"}. Next eligible run: {new Date(sync.nextRun).toLocaleString()}.</s-paragraph>}
-      <s-paragraph>Discover the latest 25 posts of an eligible public Business or Creator account using centrally authorized Meta Business Discovery. No merchant Instagram login is required.</s-paragraph>
+      <details className="rt-disclosure"><summary>How Instagram sync works</summary><s-paragraph>Discover the latest 25 eligible posts using Meta Business Discovery. No merchant Instagram login is required.</s-paragraph></details>
       {!configured&&<s-banner tone="warning">Discovery is unavailable until ReelTap has configured and approved Meta credentials. Individual Reel links still work.</s-banner>}
       <s-stack direction="block" gap="base">
         <s-text-field label="Instagram username" value={username} onInput={e=>setUsername(e.currentTarget.value)} placeholder="@yourbrand"/>
@@ -49,7 +50,7 @@ export default function Integrations(){
       </s-stack>
     </s-section>
     <s-section heading="TikTok">
-      <s-paragraph>Import public video URLs without connecting an account. Automatic account sync is optional and requires TikTok Login Kit authorization; arbitrary public username discovery is not supported.</s-paragraph>
+      <details className="rt-disclosure"><summary>How TikTok sync works</summary><s-paragraph>Public video links work without an account connection. Optional automatic sync requires TikTok authorization; arbitrary public username discovery is not supported.</s-paragraph></details>
       <s-stack direction="block" gap="base">
         {!tiktok.configured&&<s-banner tone="info">Automatic TikTok sync is not configured. Manual video imports remain available.</s-banner>}
         {tiktok.connected&&<s-badge tone={tiktok.expired?"warning":"success"}>{tiktok.expired?"Reconnect required":"Connected"}</s-badge>}

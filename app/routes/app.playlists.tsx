@@ -1,3 +1,7 @@
+import WorkspaceNav from "../reeltap/WorkspaceNav";
+import {mediaByIds} from "../reeltap/library.server";
+import {safeCover} from "../reeltap/library.mjs";
+import {shiftItem} from "../reeltap/ux.mjs";
 import MediaPicker from "../reeltap/MediaPicker";
 import {requireActivePlan} from "../reeltap/pricing.server";
 import { useAppBridge } from "@shopify/app-bridge-react";
@@ -17,7 +21,7 @@ export async function loader({request}:LoaderFunctionArgs){
     if(!more||!page.pageInfo.endCursor)break;
     cursor=page.pageInfo.endCursor;
   }
-  return {playlists:playlists.nodes.map(playlistView),videos,more,morePlaylists:playlists.pageInfo.hasNextPage};
+  const lists=playlists.nodes.map(playlistView),ids=new Set(lists.flatMap(p=>p.videos.slice(0,3)));const samples=videos.filter(v=>ids.has(v.id)),media=await mediaByIds(admin,samples.flatMap(v=>[v.thumbnail,v.fileId]));const covers=Object.fromEntries(samples.map(v=>[v.id,safeCover(media.get(v.thumbnail)?.image?.url)||safeCover(media.get(v.fileId)?.preview?.image?.url)||v.socialCover]));return {playlists:lists,videos,covers,more,morePlaylists:playlists.pageInfo.hasNextPage};
 }
 export async function action({request}:ActionFunctionArgs){
   const {admin,session}=await authenticate.admin(request),f=await request.formData(),v=(k:string)=>String(f.get(k)||"");
@@ -38,10 +42,11 @@ type Playlist=ReturnType<typeof playlistView>;
 function Editor({playlist,videos,onCancel}:{playlist:Playlist|null;videos:Video[];onCancel:()=>void}){
   const f=useFetcher<typeof action>(),[title,setTitle]=useState(playlist?.title||""),[handle,setHandle]=useState(playlist?.handle||""),[ids,setIds]=useState(playlist?.videos||[]),[choice,setChoice]=useState(""),[confirm,setConfirm]=useState(false);
   const busy=f.state!=="idle",shopify=useAppBridge();
+  const [dragId,setDragId]=useState<string|null>(null);
   const [browse,setBrowse]=useState(false),[extraNames,setExtraNames]=useState<Record<string,string>>({});
   const [rule,setRule]=useState(playlist?.rule||"manual"),[ruleValue,setRuleValue]=useState(playlist?.ruleValue||"");
   const names=new Map([...videos.map(v=>[v.id,v.title+(v.published?"":" (draft)")] as const),...Object.entries(extraNames)]);
-  const move=(i:number,by:number)=>{const next=[...ids];[next[i],next[i+by]]=[next[i+by],next[i]];setIds(next);};
+  const move=(i:number,by:number)=>setIds(old=>shiftItem(old,i,i+by));
   return <s-section heading={playlist?"Edit playlist":"Create playlist"}>
     <s-stack direction="block" gap="base">
       <s-text-field label="Title" value={title} onInput={e=>setTitle(e.currentTarget.value)}/>
@@ -51,13 +56,13 @@ function Editor({playlist,videos,onCancel}:{playlist:Playlist|null;videos:Video[
       {rule==="collection"&&<s-stack direction="inline" gap="base"><s-button onClick={async()=>{const selected=await shopify.resourcePicker({type:"collection",multiple:false});if(selected?.[0])setRuleValue(selected[0].id);}}>Choose collection</s-button><s-text>{ruleValue?"Collection selected":"No collection selected"}</s-text></s-stack>}
       {rule==="product"&&<s-stack direction="inline" gap="base"><s-button onClick={async()=>{const selected=await shopify.resourcePicker({type:"product",multiple:false});if(selected?.[0])setRuleValue(selected[0].id);}}>Choose product</s-button><s-text>{ruleValue?"Product selected":"No product selected"}</s-text></s-stack>}
       {rule!=="manual"&&<s-paragraph>Save to build the playlist. Scheduled refresh updates up to 25 matching published videos; availability filtering is configured in the storefront block.</s-paragraph>}
-      {rule==="manual"&&<><s-paragraph>Choose up to 25 videos and arrange the order. Drafts will not appear on the storefront.</s-paragraph>
+      {rule==="manual"&&<><s-paragraph>Drag to reorder, or use the move buttons. Up to 25 videos; drafts stay hidden.</s-paragraph>
       <s-button onClick={()=>setBrowse(!browse)}>{browse?"Close library search":"Search entire library"}</s-button>{browse&&<MediaPicker kind="library" onSelect={item=>{if(ids.length<25&&!ids.includes(item.id)){setIds([...ids,item.id]);setExtraNames({...extraNames,[item.id]:item.title});}}}/>}
       <s-stack direction="inline" gap="base">
         <s-select label="Add video" value={choice} onChange={e=>setChoice(e.currentTarget.value)}><s-option value="">Select video</s-option>{videos.filter(v=>!ids.includes(v.id)).map(v=><s-option key={v.id} value={v.id}>{names.get(v.id)}</s-option>)}</s-select>
         <s-button disabled={!choice||ids.length>=25} onClick={()=>{setIds([...ids,choice]);setChoice("");}}>Add</s-button>
       </s-stack>
-      {ids.map((id,i)=><s-box key={id} padding="base" borderWidth="base" borderRadius="base"><s-stack direction="inline" gap="base"><s-text>{i+1}. {names.get(id)||"Video "+id.split("/").pop()}</s-text><s-button disabled={i===0} onClick={()=>move(i,-1)}>Move up</s-button><s-button disabled={i===ids.length-1} onClick={()=>move(i,1)}>Move down</s-button><s-button onClick={()=>setIds(ids.filter(item=>item!==id))}>Remove</s-button></s-stack></s-box>)}
+      {ids.map((id,i)=><div key={id} className="rt-reorder-row" draggable onDragStart={e=>{setDragId(id);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",id);}} onDragEnd={()=>setDragId(null)} onDragOver={e=>{if(dragId)e.preventDefault();}} onDrop={e=>{e.preventDefault();if(dragId)setIds(old=>shiftItem(old,old.indexOf(dragId),i));setDragId(null);}}><s-stack direction="inline" gap="base"><s-text>{i+1}. {names.get(id)||"Video "+id.split("/").pop()}</s-text><s-button disabled={i===0} onClick={()=>move(i,-1)}>Move up</s-button><s-button disabled={i===ids.length-1} onClick={()=>move(i,1)}>Move down</s-button><s-button onClick={()=>setIds(ids.filter(item=>item!==id))}>Remove</s-button></s-stack></div>)}
       </>}
       <s-stack direction="inline" gap="base"><s-button variant="primary" disabled={busy||!title.trim()||!handle.trim()} onClick={()=>f.submit({intent:"save",title,handle,videos:JSON.stringify(ids),new:String(!playlist),rule,ruleValue},{method:"POST"})}>Save playlist</s-button><s-button onClick={onCancel}>Close editor</s-button>{playlist&&<s-button onClick={()=>setConfirm(true)}>Delete playlist</s-button>}</s-stack>
       {confirm&&playlist&&<s-banner tone="warning">Delete this playlist? Its videos will remain in the library. <s-button disabled={busy} onClick={()=>f.submit({intent:"delete",handle:playlist.handle},{method:"POST"})}>Confirm deletion</s-button></s-banner>}
@@ -66,14 +71,14 @@ function Editor({playlist,videos,onCancel}:{playlist:Playlist|null;videos:Video[
   </s-section>;
 }
 export default function Playlists(){
-  const {playlists,videos,more,morePlaylists}=useLoaderData<typeof loader>(),[editing,setEditing]=useState<string|null>(null);
+  const {playlists,videos,covers,more,morePlaylists}=useLoaderData<typeof loader>(),[editing,setEditing]=useState<string|null>(null);
   const current=playlists.find(p=>p.handle===editing);
-  return <s-page heading="Playlists"><s-button slot="primary-action" variant="primary" onClick={()=>setEditing("new")}>Create playlist</s-button>
+  return <s-page heading="Playlists"><WorkspaceNav area="videos"/><s-button slot="primary-action" variant="primary" onClick={()=>setEditing("new")}>Create playlist</s-button>
     <s-section>
-      <s-paragraph>Use a playlist handle in a ReelTap theme block to display a curated, ordered set of videos.</s-paragraph>
-      {more&&<s-banner tone="info">The picker currently shows the first 250 library videos.</s-banner>}
+      <s-paragraph>Curate videos for any widget.</s-paragraph>
+      {more&&<s-banner tone="info">Library picker previews the first 250 videos; use search for more.</s-banner>}
       {morePlaylists&&<s-banner tone="info">The first 50 playlists are shown.</s-banner>}
-      {playlists.length?<s-table><s-table-header-row><s-table-header>Name</s-table-header><s-table-header>Handle</s-table-header><s-table-header>Type</s-table-header><s-table-header>Videos</s-table-header></s-table-header-row><s-table-body>{playlists.map(p=><s-table-row key={p.id}><s-table-cell><s-button variant="tertiary" onClick={()=>setEditing(p.handle)}>{p.title}</s-button></s-table-cell><s-table-cell>{p.handle}</s-table-cell><s-table-cell>{p.rule}</s-table-cell><s-table-cell>{p.videos.length}</s-table-cell></s-table-row>)}</s-table-body></s-table>:<s-paragraph>No playlists yet.</s-paragraph>}
+      {playlists.length?<div className="rt-playlist-grid">{playlists.map(p=><button type="button" className="rt-template-tile" key={p.id} onClick={()=>setEditing(p.handle)}><div className="rt-playlist-covers">{[0,1,2].map(i=><div key={i}>{covers[p.videos[i]]?<img src={covers[p.videos[i]]} alt="" loading="lazy"/>:<span aria-hidden="true">▶</span>}</div>)}</div><strong>{p.title}</strong><span>{p.videos.length} videos · {p.rule==="manual"?"Curated":"Smart"}</span></button>)}</div>:<div className="rt-empty"><h3>No playlists yet</h3><p>Group your videos into curated or automatic collections.</p><s-button variant="primary" onClick={()=>setEditing("new")}>Create playlist</s-button></div>}
     </s-section>
     {(editing==="new"||current)&&<Editor key={editing} playlist={current||null} videos={videos} onCancel={()=>setEditing(null)}/>}
   </s-page>;
