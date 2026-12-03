@@ -102,7 +102,7 @@
     const experimentKey="reeltap:experiment:v2:"+baseWidget;
     let experiment=null,exposed=false,converted=false;
     function assignExperiment(){
-      if(experiment||root.dataset.rtExperiment!=="true"||!tracking||!permission("attribution")||!baseWidget||!globalThis.crypto?.randomUUID)return;
+      if(experiment||root.dataset.rtExperiment!=="true"||!tracking||!permission("attribution")||!baseWidget||!window.crypto?.randomUUID)return;
       try{
         let value;try{value=JSON.parse(sessionStorage.getItem(experimentKey)||"null");}catch{value=null;}
         if(!value||!["a","b"].includes(value.variant)||typeof value.id!=="string"||! /^[a-f0-9-]{36}$/.test(value.id)){

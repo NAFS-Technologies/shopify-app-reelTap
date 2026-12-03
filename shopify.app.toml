@@ -1,7 +1,17 @@
 # This file stores configurations for your Shopify app.
-client_id = ""
-name = "ReelTap"
+client_id = "8d581a7139d539009f4e299609454aa3"
+name = "ReelTap for Aura"
+application_url = "https://reeltap.stores.nafs.tech"
 embedded = true
+
+[build]
+automatically_update_urls_on_dev = false
+
+[auth]
+redirect_urls = ["https://reeltap.stores.nafs.tech/auth/callback"]
+
+[network_access]
+allowed_sources = ["https://www.instagram.com", "https://www.tiktok.com"]
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes

@@ -3,7 +3,7 @@ import json, re, tomllib
 from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 app = tomllib.loads((root / "shopify.app.toml").read_text())
-assert app["name"] == "ReelTap" and app["embedded"] is True
+assert app["name"] in {"ReelTap", "ReelTap for Aura"} and app["embedded"] is True
 for sub in app.get("webhooks", {}).get("subscriptions", []):
     route = sub["uri"].strip("/").replace("/", ".")
     assert any((root / "app/routes" / (route + ext)).exists() for ext in (".ts", ".tsx")), route

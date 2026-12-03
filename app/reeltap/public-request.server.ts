@@ -13,11 +13,28 @@ export function sameAppOrigin(request:Request){
     return app.protocol==="https:"&&request.headers.get("origin")===app.origin;
   }catch{return false;}
 }
-export async function boundedText(request:Request,limit:number){
-  const declared=request.headers.get("content-length");
-  if(declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>limit))throw new Error("Request too large.");
-  const reader=request.body?.getReader();if(!reader)throw new Error("Missing body.");
-  const decoder=new TextDecoder("utf-8",{fatal:true});let size=0,result="";
-  try{while(true){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>limit)throw new Error("Request too large.");result+=decoder.decode(part.value,{stream:true});}return result+decoder.decode();}
-  catch(e){await reader.cancel().catch(()=>{});throw e;}finally{reader.releaseLock();}
+export class RequestBodyTooLarge extends Error {}
+
+export async function boundedText(request: Request, limit: number) {
+  const declared = request.headers.get("content-length");
+  if (declared !== null && !/^\d+$/.test(declared)) throw new Error("Invalid content length.");
+  if (declared !== null && Number(declared) > limit) throw new RequestBodyTooLarge();
+  const reader = request.body?.getReader();
+  if (!reader) throw new Error("Missing body.");
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0;
+  let result = "";
+  try {
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      size += part.value.byteLength;
+      if (size > limit) throw new RequestBodyTooLarge();
+      result += decoder.decode(part.value, { stream: true });
+    }
+    return result + decoder.decode();
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
 }
