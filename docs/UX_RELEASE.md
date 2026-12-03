@@ -33,3 +33,5 @@ A separate Shopify App Window remains intentionally deferred until the real Shop
 Runtime revision verification: when building the application Docker image, pass the exact checked-out full commit as build argument REELTAP_BUILD_SHA. The existing healthz body remains "ok"; it adds X-ReelTap-Revision only for a valid full SHA. Run node scripts/verify-runtime.mjs https://reeltap.stores.nafs.tech/healthz FULL_GIT_SHA after the host deployment. Missing or mismatched revision is a failed verification, not a reason to invent a deployment result. No host credential or deploy hook is added.
 
 Real store, iPhone Safari, Android, screen readers, 200% zoom and actual Web Vitals still require acceptance in the merchant environment.
+
+Dependency security: CI now reports production-only npm advisories separately. The prior install reported 24 total vulnerabilities (22 high, 2 moderate), which include the development dependency graph. The audit report is informational until actual affected packages and supported upgrades are reviewed; a green build is not a security audit pass.
