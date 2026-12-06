@@ -317,10 +317,18 @@
     }
     if(watchBuy&&track){
       const scrollers=[...root.querySelectorAll("[data-rt-scroll]")];
+      let mobileCentered=false;
       const updateScrollButtons=()=>{
+        const width=document.documentElement.clientWidth+"px";
+        if(root.style.getPropertyValue("--rt-buy-viewport")!==width)root.style.setProperty("--rt-buy-viewport",width);
         const bounds=track.getBoundingClientRect(),rtl=root.dir==="rtl";
         const first=originalCards[0]?.getBoundingClientRect(),last=originalCards.at(-1)?.getBoundingClientRect();
         if(!first||!last)return;
+        if(!mobileCentered&&mobileQuery.matches&&Math.round(first.width)===225){
+          const second=originalCards[1]?.getBoundingClientRect();
+          if(second)track.scrollBy({left:second.left+second.width/2-bounds.left-bounds.width/2,behavior:"instant"});
+          mobileCentered=true;
+        }
         for(const button of scrollers){
           button.hidden=Number(button.dataset.rtScroll)<0
             ? (rtl?first.right<=bounds.right+7:first.left>=bounds.left-7)
@@ -328,10 +336,11 @@
         }
       };
       track.addEventListener("scroll",updateScrollButtons,{passive:true});
+      window.addEventListener("resize",updateScrollButtons,{passive:true});
       const observer="ResizeObserver" in window?new ResizeObserver(updateScrollButtons):null;
       observer?.observe(track);
       updateScrollButtons();
-      root.addEventListener("reeltap:dispose",()=>{track.removeEventListener("scroll",updateScrollButtons);observer?.disconnect();},{once:true});
+      root.addEventListener("reeltap:dispose",()=>{track.removeEventListener("scroll",updateScrollButtons);window.removeEventListener("resize",updateScrollButtons);observer?.disconnect();},{once:true});
     }
     let cueObserver=null;
     const clear = () => {viewRevision++;quickForm=null;cueObserver?.disconnect();cueObserver=null;resizeCues=()=>{};releasePrefetch();const current=content.querySelector("video"),key=slides[index]?.dataset.rtVideo;if(current&&key){resumePositions.set(key,current.ended?0:current.currentTime);if(resumePositions.size>100)resumePositions.delete(resumePositions.keys().next().value);}if(progress)progress.value=0;disposeProvider();disposeProvider=()=>{};flushWatch(); flushWatch=()=>{}; content.querySelectorAll("video").forEach(v => v.pause()); content.replaceChildren(); };

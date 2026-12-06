@@ -1,9 +1,9 @@
 .rt-widget.rt-watch-buy {
   --rt-buy-card: 225px;
   --rt-buy-gap: 24px;
-  width: 100%;
+  width: var(--rt-buy-viewport, 100vw);
   max-width: none;
-  margin: 0;
+  margin: 0 calc((100% - var(--rt-buy-viewport, 100vw)) / 2);
   padding: 72px 0 12px;
   background: #fff;
   color: #111;
@@ -107,7 +107,7 @@
   overflow: hidden;
   border: 0;
   border-radius: 0;
-  background: #241f1bbf;
+  background: #231d1ad4;
   color: #fff;
   font-family: Arial, sans-serif;
   backdrop-filter: blur(9px);
@@ -164,6 +164,8 @@
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar [data-rt-prev] { inset-inline-start: 40px; }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar [data-rt-next] { inset-inline-end: 40px; }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar :is([data-rt-prev],[data-rt-next]):disabled { opacity: .35; }
+.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar :is([data-rt-prev],[data-rt-next]) svg { width: 32px; height: 32px; }
+.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar .rt-arrow-chevron { display: none; }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-buy-overlay-close { top: 40px; right: 6.5%; width: 44px; height: 44px; border-radius: 50%; font: 300 30px/1 Arial, sans-serif; }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player :is([data-playing=true] .rt-play-icon,[data-playing=false] .rt-pause-icon,[data-muted=true] .rt-sound-on,[data-muted=false] .rt-sound-off) { display: none; }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-progress {
@@ -218,21 +220,22 @@
   z-index: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  align-content: center;
+  grid-template-rows: 27px 32px;
+  align-content: start;
   width: calc(var(--rt-stage-w) - 72px);
   min-height: 76px;
   margin: 0;
   padding: 6px;
   gap: 3px 8px;
   border-radius: 5px;
-  background: #ffffffe0;
+  background: #ffffffcc;
   color: #111;
   animation: none;
 }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-featured-dock:has(img) { grid-template-columns: 44px minmax(0, 1fr); }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-featured-info { display: contents; }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-featured-info img { grid-row: 1 / span 2; width: 44px; height: 64px; border-radius: 2px; }
+.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-featured-info span { align-self: end; }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-featured-info strong {
   display: -webkit-box;
   overflow: hidden;
@@ -243,11 +246,12 @@
 }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-featured-info a { color: #111; text-decoration: none; }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-featured-info a:hover { text-decoration: underline; }
-.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-dock-actions { flex-wrap: nowrap; gap: 10px; min-width: 0; }
+.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-dock-actions { align-items: center; flex-wrap: nowrap; gap: 10px; min-width: 0; }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-dock-actions button {
   position: relative;
   min-width: 0;
-  min-height: 30px;
+  min-height: 24px;
+  height: 24px;
   padding: 3px 6px;
   border: 0;
   border-radius: 6px;
@@ -315,6 +319,9 @@
     border-radius: 5px;
   }
   .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar [data-rt-next] { top: calc(58% + 52px); }
+  .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar :is([data-rt-prev],[data-rt-next]) svg { width: 22px; height: 22px; }
+  .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar .rt-arrow-chevron { display: inline; }
+  .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar .rt-arrow-wide { display: none; }
   .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar [data-rt-prev] svg { rotate: 90deg; }
   .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar [data-rt-next] svg { rotate: 90deg; }
   .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-featured-dock { bottom: max(16px, env(safe-area-inset-bottom)); }
