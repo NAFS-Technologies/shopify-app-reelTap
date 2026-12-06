@@ -136,7 +136,7 @@
     <button type="button" class="rt-buy-scroll rt-buy-scroll-next" data-rt-scroll="1" aria-label="{{ 'reeltap.next' | t | escape }}" hidden>›</button>
   {% endif %}
   </div>
-  {% if watch_buy %}<p class="rt-buy-notice" data-rt-card-status role="status" aria-live="polite"></p>{% endif %}
+  {% if watch_buy %}<span class="rt-cart-announcement" data-rt-card-status role="status"></span>{% endif %}
   {% if count > 0 %}
     <dialog class="rt-dialog rt-immersive{% if watch_buy %} rt-buy-player{% endif %}" aria-label="{% if watch_buy %}{{ 'reeltap.watch_buy' | t | escape_once }}{% else %}{{ 'reeltap.watch_shop' | t | escape_once }}{% endif %}">
       <div class="rt-toolbar">
@@ -177,6 +177,7 @@
         </div>
       </div>
       <details class="rt-bag"><summary>{{ 'reeltap.bag' | t | escape }}</summary><div data-rt-bag></div><a href="{{ routes.cart_url }}">{{ 'reeltap.view_cart' | t | escape }}</a></details>
+      {% if watch_buy %}<span class="rt-cart-announcement" data-rt-player-cart-status role="status"></span>{% endif %}
       <div data-rt-status class="rt-status" role="status" aria-live="polite"></div>
     </dialog>
   {% elsif request.design_mode %}

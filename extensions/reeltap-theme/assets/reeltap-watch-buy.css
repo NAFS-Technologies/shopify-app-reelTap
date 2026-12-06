@@ -88,8 +88,29 @@
 }
 .rt-watch-buy .rt-buy-scroll-prev { inset-inline-start: 6px; }
 .rt-watch-buy .rt-buy-scroll-next { inset-inline-end: 6px; }
-.rt-watch-buy .rt-buy-notice { margin: 8px; text-align: center; }
-.rt-watch-buy .rt-buy-notice:empty { margin: 0; }
+.rt-watch-buy .rt-cart-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rt-widget.rt-watch-buy button[data-rt-cart-state][aria-disabled="true"] { cursor: default; }
+.rt-widget.rt-watch-buy :is(.rt-buy-tile,.rt-dialog.rt-buy-player) button[data-rt-cart-state="pending"] { background: #272420; }
+.rt-widget.rt-watch-buy button[data-rt-cart-state="added"]::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 9px;
+  margin-inline-end: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rt-watch-buy .rt-buy-tile-action { transition: background-color 150ms ease; }
+}
 
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player[open]:not(.rt-minimized) {
   --rt-stage-h: min(67.5dvh, 680px);
@@ -289,7 +310,20 @@
 }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-bag { bottom: var(--rt-stage-top); max-height: calc(var(--rt-stage-h) * .49); margin: 0; padding: 10px 12px; }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-shop-back { bottom: calc(var(--rt-stage-top) + var(--rt-stage-h) * .51); min-height: 30px; border-radius: 8px 8px 0 0; }
-.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-status { top: calc(var(--rt-stage-top) + 58px); pointer-events: none; text-align: center; background: #1b1b1be8; color: #fff; }
+.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-status {
+  top: calc(var(--rt-stage-top) + 58px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(var(--rt-stage-w) - 28px);
+  padding: 6px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  pointer-events: none;
+  text-align: center;
+  background: #1b1b1be8;
+  color: #fff;
+}
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-status:empty { display: none; }
 
 @media (max-width: 749px) {
