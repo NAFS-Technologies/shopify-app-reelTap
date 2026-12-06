@@ -266,6 +266,8 @@ def test_watch_buy(browser, viewport):
     page.route('**/*', lambda route: route.abort())
     markup = immersive_markup().replace('rt-widget rt-carousel', 'rt-widget rt-carousel rt-watch-buy')
     markup = markup.replace('rt-dialog rt-immersive', 'rt-dialog rt-immersive rt-buy-player')
+    markup = markup.replace('<div id="cart-icon-bubble">0</div>', '')
+    markup = markup.replace('<div class="rt-status"', '<span class="rt-cart-announcement" data-rt-player-cart-status role="status"></span><div class="rt-status"')
     poster = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
     cards = f'''
     <div class="rt-track">
@@ -277,7 +279,7 @@ def test_watch_buy(browser, viewport):
         <button class="rt-card" aria-label="Watch social video" data-rt-open="1" data-rt-video="{SOCIAL}"><span class="rt-poster"><img src="{poster}" alt=""></span></button>
         <button class="rt-buy-tile-action" data-rt-card-add="201">Add to cart</button>
       </article>
-    </div><p data-rt-card-status role="status"></p>
+    </div><span class="rt-cart-announcement" data-rt-card-status role="status"></span>
     '''
     start = markup.index('  <button data-rt-open')
     markup = markup[:start] + cards + markup[markup.index('  <template', start):]
@@ -296,9 +298,24 @@ def test_watch_buy(browser, viewport):
         page.add_style_tag(path=str(SOURCE.parent / file))
     page.evaluate("""() => {
       window.cartRequests = [];
+      window.cartReads = [];
+      window.holdCartRead = false;
+      window.holdAdd = false;
+      window.failNext = false;
+      let count = 0;
       window.fetch = async (url, options) => {
-        if(url==='/en/cart/add.js'){cartRequests.push(JSON.parse(options.body));return new Response('{}');}
-        if(url==='/en/cart.js')return new Response('{"item_count":1,"items":[{"key":"reel","title":"Example item","quantity":1}]}');
+        if(url==='/en/cart/add.js'){
+          cartRequests.push(JSON.parse(options.body));
+          if(failNext){failNext=false;return new Response('{}',{status:422});}
+          if(holdAdd)await new Promise(resolve=>{window.releaseAdd=resolve;});
+          count++;
+          return new Response('{}');
+        }
+        if(url==='/en/cart.js'){
+          const body = JSON.stringify({item_count:count,items:count?[{key:'reel',title:'Example item',quantity:count}]:[]});
+          if(holdCartRead)await new Promise(resolve=>cartReads.push(resolve));
+          return new Response(body);
+        }
         throw new Error('Unexpected fixture request '+url);
       };
     }""")
@@ -325,19 +342,46 @@ def test_watch_buy(browser, viewport):
     page.keyboard.press('Escape')
     page.locator('dialog[open]').wait_for(state='detached')
     assert card.evaluate('(e)=>e===document.activeElement')
-    page.locator('[data-rt-card-add]').click()
+    page.evaluate('holdAdd=true;holdCartRead=true')
+    inline = page.locator('[data-rt-card-add]')
+    inline.click()
+    page.wait_for_function('typeof window.releaseAdd === "function"')
+    assert inline.inner_text().lower() == 'adding…'
+    assert inline.get_attribute('aria-busy') == 'true'
+    assert inline.evaluate('(b)=>document.activeElement===b')
+    inline.dispatch_event('click')
+    assert page.evaluate('cartRequests.length') == 1
+    page.evaluate('holdAdd=false;releaseAdd()')
+    page.wait_for_function('cartReads.length === 1')
     page.wait_for_function('document.querySelector("[data-rt-card-status]").textContent.includes("Added to cart")')
+    assert inline.get_attribute('data-rt-cart-state') == 'added'
+    assert inline.get_attribute('aria-busy') is None
+    assert page.locator('[data-rt-card-status]').bounding_box()['height'] == 1
+    assert page.evaluate('!cartRequests[0].sections')
     assert page.evaluate('cartRequests.at(-1).items[0].properties._reeltap_video') == SOCIAL
     assert not dialog.evaluate('(d)=>d.open')
     page.locator('[data-rt-card-options]').click()
     assert page.locator('dialog .rt-products').is_visible()
     page.locator('dialog select').first.select_option('102')
-    page.get_by_role('button', name='Add first').click()
-    page.wait_for_function('cartRequests.length===2')
+    page.evaluate('failNext=true')
+    variant_button = page.locator('dialog [data-rt-cart] button[type="submit"]').first
+    variant_button.click()
+    page.wait_for_function('document.querySelector("[data-rt-player-cart-status]").textContent.includes("Could not add")')
+    assert variant_button.inner_text().lower() == 'try again'
+    assert variant_button.get_attribute('aria-disabled') is None
+    assert page.locator('[data-rt-status]').inner_text() == ''
+    variant_button.click()
+    page.wait_for_function('cartRequests.length===3 && cartReads.length>=4')
+    assert variant_button.get_attribute('data-rt-cart-state') == 'added'
     assert page.evaluate('cartRequests.at(-1).items[0].id') == '102'
+    page.evaluate('cartReads.at(-1)()')
+    page.wait_for_function('document.querySelector("[data-rt-bag-toggle]").getAttribute("aria-label")==="Shopping bag (2)"')
+    page.evaluate('cartReads.slice(0,-1).forEach(resolve=>resolve())')
+    assert page.locator('[data-rt-bag-toggle]').get_attribute('aria-label') == 'Shopping bag (2)'
+    page.wait_for_function('!document.querySelector("[data-rt-card-add]").hasAttribute("data-rt-cart-state")')
     assert not errors, errors
     page.close()
-    print(f'PASS Watch & Buy {viewport["width"]}px: reel geometry, dock, bag, inline cart and variant selection')
+    print(f'PASS Watch & Buy {viewport["width"]}px: reel geometry, immediate cart feedback, retry and background refresh')
 
 
 
