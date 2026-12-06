@@ -2,6 +2,12 @@
   "reeltap": {
     "watch": "Watch",
     "watch_shop": "Watch & Shop",
+    "watch_buy": "Watch & Buy",
+    "choose_reel_options": "Choose options",
+    "play": "Play video",
+    "pause": "Pause video",
+    "mute": "Mute sound",
+    "unmute": "Unmute sound",
     "shop_now": "Shop now",
     "load_video": "Load video",
     "original": "Open original video",

@@ -1,0 +1,16 @@
+{% doc %}
+  Native play and sound controls for the Watch & Buy reel.
+{% enddoc %}
+<button type="button" data-rt-sound-toggle data-muted="true" aria-label="{{ 'reeltap.unmute' | t | escape }}" hidden>
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
+    <path class="rt-sound-on" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+    <path class="rt-sound-off" d="m16 9 6 6m0-6-6 6"/>
+  </svg>
+</button>
+<button type="button" data-rt-play-toggle data-playing="false" aria-label="{{ 'reeltap.play' | t | escape }}" hidden>
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="currentColor">
+    <path class="rt-play-icon" d="M7 4v16l13-8z"/>
+    <path class="rt-pause-icon" d="M6 4h4v16H6zm8 0h4v16h-4z"/>
+  </svg>
+</button>

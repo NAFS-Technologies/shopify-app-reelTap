@@ -259,6 +259,86 @@ def test_multi_widget(browser):
     page.close()
     print('PASS multiple widgets: synchronized cart count and same-document caption preference')
 
+def test_watch_buy(browser, viewport):
+    page = browser.new_page(viewport=viewport, reduced_motion='reduce', has_touch=viewport['width'] < 750)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.route('**/*', lambda route: route.abort())
+    markup = immersive_markup().replace('rt-widget rt-carousel', 'rt-widget rt-carousel rt-watch-buy')
+    markup = markup.replace('rt-dialog rt-immersive', 'rt-dialog rt-immersive rt-buy-player')
+    poster = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+    cards = f'''
+    <div class="rt-track">
+      <article class="rt-buy-tile" data-rt-video="{VIDEO}">
+        <button class="rt-card" aria-label="Watch native video" data-rt-open="0" data-rt-video="{VIDEO}"><span class="rt-poster"><img src="{poster}" alt=""></span></button>
+        <button class="rt-buy-tile-action" data-rt-card-options="0">Choose options</button>
+      </article>
+      <article class="rt-buy-tile" data-rt-video="{SOCIAL}">
+        <button class="rt-card" aria-label="Watch social video" data-rt-open="1" data-rt-video="{SOCIAL}"><span class="rt-poster"><img src="{poster}" alt=""></span></button>
+        <button class="rt-buy-tile-action" data-rt-card-add="201">Add to cart</button>
+      </article>
+    </div><p data-rt-card-status role="status"></p>
+    '''
+    start = markup.index('  <button data-rt-open')
+    markup = markup[:start] + cards + markup[markup.index('  <template', start):]
+    bag = '<button class="rt-player-bag-button" data-rt-bag-toggle aria-expanded="false">Shopping bag</button>'
+    markup = markup.replace(bag, '')
+    markup = markup.replace('Shop this video</button></div></div>', 'Shop this video</button>'
+        '<button class="rt-player-bag-button" data-rt-bag-toggle aria-label="Shopping bag"><span data-rt-bag-count hidden></span></button></div></div>')
+    markup = markup.replace('<div data-rt-content class="rt-content"></div>', '''
+      <div data-rt-content class="rt-content"></div>
+      <button data-rt-neighbor="-1" class="rt-buy-neighbor rt-buy-neighbor-prev"><img alt=""></button>
+      <button data-rt-neighbor="1" class="rt-buy-neighbor rt-buy-neighbor-next"><img alt=""></button>
+    ''')
+    page.set_content(markup)
+    page.add_style_tag(content='body {margin:0}')
+    for file in ('reeltap.css', 'reeltap-watch-buy.css'):
+        page.add_style_tag(path=str(SOURCE.parent / file))
+    page.evaluate("""() => {
+      window.cartRequests = [];
+      window.fetch = async (url, options) => {
+        if(url==='/en/cart/add.js'){cartRequests.push(JSON.parse(options.body));return new Response('{}');}
+        if(url==='/en/cart.js')return new Response('{"item_count":1,"items":[{"key":"reel","title":"Example item","quantity":1}]}');
+        throw new Error('Unexpected fixture request '+url);
+      };
+    }""")
+    page.add_script_tag(path=str(SOURCE))
+    card = page.get_by_role('button', name='Watch native video')
+    card.click()
+    dialog = page.locator('dialog')
+    assert dialog.evaluate('(d)=>d.open')
+    assert page.locator('dialog .rt-featured-dock').is_visible()
+    assert page.locator('dialog .rt-products').is_hidden()
+    assert round(dialog.bounding_box()['height']) == viewport['height']
+    media = page.locator('dialog video').bounding_box()
+    if viewport['width'] < 750:
+        assert round(media['width']) == viewport['width']
+        assert round(media['height']) == viewport['height']
+    else:
+        assert abs(media['width'] - viewport['height'] * .675 * .5625) < 2
+        assert page.locator('[data-rt-neighbor="1"]').is_visible()
+    page.locator('[data-rt-bag-toggle]').click()
+    assert page.locator('.rt-bag').is_visible()
+    assert page.locator('dialog .rt-products').is_hidden()
+    page.locator('[data-rt-shop-back]').click()
+    assert page.locator('.rt-bag').is_hidden()
+    page.keyboard.press('Escape')
+    page.locator('dialog[open]').wait_for(state='detached')
+    assert card.evaluate('(e)=>e===document.activeElement')
+    page.locator('[data-rt-card-add]').click()
+    page.wait_for_function('document.querySelector("[data-rt-card-status]").textContent.includes("Added to cart")')
+    assert page.evaluate('cartRequests.at(-1).items[0].properties._reeltap_video') == SOCIAL
+    assert not dialog.evaluate('(d)=>d.open')
+    page.locator('[data-rt-card-options]').click()
+    assert page.locator('dialog .rt-products').is_visible()
+    page.locator('dialog select').first.select_option('102')
+    page.get_by_role('button', name='Add first').click()
+    page.wait_for_function('cartRequests.length===2')
+    assert page.evaluate('cartRequests.at(-1).items[0].id') == '102'
+    assert not errors, errors
+    page.close()
+    print(f'PASS Watch & Buy {viewport["width"]}px: reel geometry, dock, bag, inline cart and variant selection')
+
 
 
 if __name__ == '__main__':
@@ -276,5 +356,7 @@ if __name__ == '__main__':
             test_immersive_options(browser)
             test_delayed_cart(browser)
             test_multi_widget(browser)
+            test_watch_buy(browser, {'width': 1710, 'height': 896})
+            test_watch_buy(browser, {'width': 390, 'height': 844})
         finally:
             browser.close()
