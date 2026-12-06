@@ -1,7 +1,15 @@
 {% assign count = 0 %}
-<div class="rt-widget rt-{{ rt_layout }}" data-reeltap data-rt-ui="immersive-v2" data-rt-section="{{ section.id | escape }}" data-rt-cart-adapter="{{ preset.cartAdapter | default: 'dawn' | escape }}" data-rt-hero-motion="{% if rt_layout == 'hero' and preset.heroMotion %}true{% else %}false{% endif %}" data-rt-prefetch="{% if preset.prefetch %}true{% else %}false{% endif %}" data-rt-assisted="{% if preset.assisted %}true{% else %}false{% endif %}" data-rt-mini="{% if preset.miniplayer %}true{% else %}false{% endif %}" {% if rtl_languages contains language %}dir="rtl"{% endif %} data-rt-strings="{{ rt_strings | escape }}" data-rt-experiment="{% if preset.experiment and rt_cta %}true{% else %}false{% endif %}" data-rt-tracking="{{ rt_tracking }}" data-rt-layout="{{ rt_layout | escape }}" data-rt-autoplay="{{ rt_autoplay }}" data-rt-previews="{{ rt_previews }}" data-rt-next="{{ rt_next }}" data-rt-widget="{{ block.id | escape }}" style="--rt-radius: {{ rt_radius }}px; --rt-mobile: {{ rt_mobile }}; --rt-desktop: {{ rt_desktop }}; --rt-bottom: {{ block.settings.floating_bottom }}px;{% if preset != blank %} --rt-gap: {{ preset.gap }}px; --rt-padding: {{ preset.padding }}px; --rt-width: {{ preset.maxWidth }}px; --rt-ratio: {{ preset.ratio }}; --rt-accent: {{ preset.accent }}; --rt-accent-text: {{ preset.accentText }}; {% unless preset.inheritTheme %}--rt-bg: {{ preset.background }}; --rt-text: {{ preset.text }};{% endunless %}{% endif %}" {{ block.shopify_attributes }}>
+{% assign watch_buy = false %}
+{% if block.settings.watch_buy and rt_layout == 'carousel' %}
+  {% assign watch_buy = true %}
+  {{ 'reeltap-watch-buy.css' | asset_url | stylesheet_tag }}
+{% endif %}
+{% assign native_controls = true %}
+{% if watch_buy %}{% assign native_controls = false %}{% endif %}
+<div class="rt-widget rt-{{ rt_layout }}{% if watch_buy %} rt-watch-buy{% endif %}" data-reeltap data-rt-ui="immersive-v2" data-rt-section="{{ section.id | escape }}" data-rt-cart-adapter="{{ preset.cartAdapter | default: 'dawn' | escape }}" data-rt-hero-motion="{% if rt_layout == 'hero' and preset.heroMotion %}true{% else %}false{% endif %}" data-rt-prefetch="{% if preset.prefetch %}true{% else %}false{% endif %}" data-rt-assisted="{% if preset.assisted %}true{% else %}false{% endif %}" data-rt-mini="{% if preset.miniplayer %}true{% else %}false{% endif %}" {% if rtl_languages contains language %}dir="rtl"{% endif %} data-rt-strings="{{ rt_strings | escape }}" data-rt-experiment="{% if preset.experiment and rt_cta %}true{% else %}false{% endif %}" data-rt-tracking="{{ rt_tracking }}" data-rt-layout="{{ rt_layout | escape }}" data-rt-autoplay="{{ rt_autoplay }}" data-rt-previews="{{ rt_previews }}" data-rt-next="{{ rt_next }}" data-rt-widget="{{ block.id | escape }}" style="--rt-radius: {{ rt_radius }}px; --rt-mobile: {{ rt_mobile }}; --rt-desktop: {{ rt_desktop }}; --rt-bottom: {{ block.settings.floating_bottom }}px;{% if preset != blank %} --rt-gap: {{ preset.gap }}px; --rt-padding: {{ preset.padding }}px; --rt-width: {{ preset.maxWidth }}px; --rt-ratio: {{ preset.ratio }}; --rt-accent: {{ preset.accent }}; --rt-accent-text: {{ preset.accentText }}; {% unless preset.inheritTheme %}--rt-bg: {{ preset.background }}; --rt-text: {{ preset.text }};{% endunless %}{% endif %}" {{ block.shopify_attributes }}>
   <div class="rt-heading-row"><h2>{{ rt_heading | escape }}</h2>{% if rt_previews %}<button class="rt-preview-toggle" type="button" data-rt-preview-toggle aria-pressed="false" hidden>{{ 'reeltap.pause_previews' | t | escape }}</button>{% endif %}</div>
   {% if rt_layout == "recent" %}<p data-rt-recent-empty hidden>{{ 'reeltap.recent_empty' | t | escape }}</p>{% endif %}
+  <div{% if watch_buy %} class="rt-buy-carousel"{% else %} style="display:contents"{% endif %}>
   <div class="rt-track">
     {% for entry in entries limit: 50 %}
       {% if entry == blank %}{% continue %}{% endif %}
@@ -28,6 +36,7 @@
       {% assign cover = entry.thumbnail.value | first %}
       {% assign cover_deadline = entry.cover_expires.value | date: "%s" | plus: 0 %}
       {% assign now_seconds = "now" | date: "%s" | plus: 0 %}
+      {% capture card %}
       <button type="button" class="rt-card" data-rt-open="{{ count | minus: 1 }}" data-rt-video="{{ entry.system.handle | escape }}" aria-label="{{ 'reeltap.watch' | t | escape }} {{ entry.title.value | escape }}">
         <span class="rt-poster">
           {% if cover.preview_image != blank %}
@@ -41,14 +50,39 @@
           {% endif %}
           {% if rt_previews and media != blank %}{% for source in media.sources %}{% if source.mime_type == "video/mp4" %}<span data-rt-preview="{{ source.url | escape }}"></span>{% break %}{% endif %}{% endfor %}{% endif %}
           <span class="rt-play" aria-hidden="true">▶</span>
-          {% if rt_cta or rt_layout == "hero" %}<span class="rt-card-cta" data-rt-card-cta>{{ 'reeltap.shop_now' | t | escape }}</span>{% endif %}
+          {% if rt_cta and watch_buy == false or rt_layout == "hero" %}<span class="rt-card-cta" data-rt-card-cta>{{ 'reeltap.shop_now' | t | escape }}</span>{% endif %}
         </span>
-        {% if rt_titles %}<span class="rt-card-title">{{ entry.title.value | escape }}</span>{% endif %}
+        {% if rt_titles and watch_buy == false %}<span class="rt-card-title">{{ entry.title.value | escape }}</span>{% endif %}
       </button>
+      {% endcapture %}
+      {% if watch_buy %}
+        {% assign feature = entry.products.value | where: 'available', true | first %}
+        {% if feature == blank %}{% assign feature = entry.products.value | first %}{% endif %}
+        <article class="rt-buy-tile" data-rt-video="{{ entry.system.handle | escape }}">
+          {{ card }}
+          {% if feature != blank %}
+            <a class="rt-buy-tile-product" data-rt-product-link data-rt-product="gid://shopify/Product/{{ feature.id }}" href="{{ feature.url }}">
+              {% if feature.featured_image %}
+                {{ feature.featured_image | image_url: width: 96 | image_tag: loading: 'lazy', widths: '48,96', sizes: '34px', alt: '' }}
+              {% endif %}
+              <span>{{ feature.title | escape }}</span>
+            </a>
+            {% if feature.available and feature.has_only_default_variant and feature.requires_selling_plan == false %}
+              <button type="button" class="rt-buy-tile-action" data-rt-card-add="{{ feature.selected_or_first_available_variant.id }}">{{ 'reeltap.add' | t | escape }}</button>
+            {% elsif feature.available %}
+              <button type="button" class="rt-buy-tile-action" data-rt-card-options="{{ count | minus: 1 }}">{{ 'reeltap.choose_reel_options' | t | escape }}</button>
+            {% else %}
+              <button type="button" class="rt-buy-tile-action" disabled>{{ 'reeltap.sold_out' | t | escape }}</button>
+            {% endif %}
+          {% endif %}
+        </article>
+      {% else %}
+        {{ card }}
+      {% endif %}
       <template data-rt-slide data-rt-video="{{ entry.system.handle | escape }}">
         <div class="rt-media" data-rt-timing="{{ entry.timing.value | json | escape }}" data-rt-captions="{{ entry.captions.value | json | escape }}">
           {% if entry.platform.value == 'shopify' and media != blank %}
-            {{ media | video_tag: controls: true, autoplay: false, muted: true, loop: false, playsinline: true, preload: 'none', image_size: '720x' }}
+            {{ media | video_tag: controls: native_controls, autoplay: false, muted: true, loop: false, playsinline: true, preload: 'none', image_size: '720x' }}
           {% elsif entry.platform.value == 'instagram' or entry.platform.value == 'tiktok' %}
             <div class="rt-social" data-rt-platform="{{ entry.platform.value | escape }}" data-rt-id="{{ entry.external_id.value | escape }}">
               <p>{{ 'reeltap.provider_notice' | t | escape }}</p>
@@ -97,20 +131,51 @@
       </template>
     {% endfor %}
   </div>
+  {% if watch_buy %}
+    <button type="button" class="rt-buy-scroll rt-buy-scroll-prev" data-rt-scroll="-1" aria-label="{{ 'reeltap.previous' | t | escape }}" hidden>‹</button>
+    <button type="button" class="rt-buy-scroll rt-buy-scroll-next" data-rt-scroll="1" aria-label="{{ 'reeltap.next' | t | escape }}" hidden>›</button>
+  {% endif %}
+  </div>
+  {% if watch_buy %}<p class="rt-buy-notice" data-rt-card-status role="status" aria-live="polite"></p>{% endif %}
   {% if count > 0 %}
-    <dialog class="rt-dialog rt-immersive" aria-label="{{ 'reeltap.watch_shop' | t | escape }}">
+    <dialog class="rt-dialog rt-immersive{% if watch_buy %} rt-buy-player{% endif %}" aria-label="{{ 'reeltap.watch_shop' | t | escape }}">
       <div class="rt-toolbar">
         <button type="button" data-rt-prev aria-label="{{ 'reeltap.previous' | t | escape }}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <span data-rt-position aria-live="polite"></span>
         <button type="button" data-rt-next aria-label="{{ 'reeltap.next' | t | escape }}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button type="button" data-rt-share aria-label="{{ 'reeltap.share' | t | escape }}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 15V3m-4 4 4-4 4 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        {% if preset.miniplayer %}<button type="button" data-rt-minimize aria-label="{{ 'reeltap.minimize' | t | escape }}" hidden>−</button><button type="button" data-rt-restore aria-label="{{ 'reeltap.restore' | t | escape }}" hidden>↗</button>{% endif %}
-        <button type="button" class="rt-player-bag-button" data-rt-bag-toggle aria-expanded="false">{{ 'reeltap.bag' | t | escape }}</button><button type="button" data-rt-close aria-label="{{ 'reeltap.close' | t | escape }}">×</button>
+        {% if preset.miniplayer and watch_buy == false %}<button type="button" data-rt-minimize aria-label="{{ 'reeltap.minimize' | t | escape }}" hidden>−</button><button type="button" data-rt-restore aria-label="{{ 'reeltap.restore' | t | escape }}" hidden>↗</button>{% endif %}
+        {% if watch_buy %}
+          {% render 'reeltap-watch-buy-playback' %}
+        {% else %}
+          <button type="button" class="rt-player-bag-button" data-rt-bag-toggle aria-expanded="false">{{ 'reeltap.bag' | t | escape }}</button>
+        {% endif %}
+        <button type="button" data-rt-close aria-label="{{ 'reeltap.close' | t | escape }}">×</button>
       </div>
       <progress class="rt-progress" data-rt-progress max="100" value="0" aria-label="{{ 'reeltap.progress' | t | escape }}"></progress>
       <button type="button" class="rt-shop-back" data-rt-shop-back hidden>{{ 'reeltap.back_to_video' | t | escape }}</button>
       <div data-rt-content class="rt-content"></div>
-      <div data-rt-dock class="rt-featured-dock" hidden><div data-rt-dock-info class="rt-featured-info"></div><div class="rt-dock-actions"><button type="button" data-rt-quick-add hidden>{{ 'reeltap.add' | t | escape }}</button><button type="button" data-rt-shop-toggle aria-expanded="false">{{ 'reeltap.shop_video' | t | escape }}</button></div></div>
+      {% if watch_buy %}
+        <div class="rt-buy-neighbors">
+          <button type="button" class="rt-buy-neighbor rt-buy-neighbor-prev" data-rt-neighbor="-1" hidden><img alt="" width="208" height="370"></button>
+          <button type="button" class="rt-buy-neighbor rt-buy-neighbor-next" data-rt-neighbor="1" hidden><img alt="" width="208" height="370"></button>
+        </div>
+        <button type="button" class="rt-buy-center-play" data-rt-play-toggle aria-label="{{ 'reeltap.play' | t | escape }}" hidden>▶</button>
+        <button type="button" class="rt-buy-overlay-close" data-rt-close aria-label="{{ 'reeltap.close' | t | escape }}">×</button>
+      {% endif %}
+      <div data-rt-dock class="rt-featured-dock" hidden>
+        <div data-rt-dock-info class="rt-featured-info"></div>
+        <div class="rt-dock-actions">
+          <button type="button" data-rt-quick-add hidden>{{ 'reeltap.add' | t | escape }}</button>
+          <button type="button" data-rt-shop-toggle aria-expanded="false">{{ 'reeltap.shop_video' | t | escape }}</button>
+          {% if watch_buy %}
+            <button type="button" class="rt-player-bag-button" data-rt-bag-toggle aria-label="{{ 'reeltap.bag' | t | escape }}" aria-expanded="false">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M2 3h3l3 12h11l3-8H6m3 12a1 1 0 1 0 0 .01m9 0a1 1 0 1 0 0 .01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span data-rt-bag-count hidden></span>
+            </button>
+          {% endif %}
+        </div>
+      </div>
       <details class="rt-bag"><summary>{{ 'reeltap.bag' | t | escape }}</summary><div data-rt-bag></div><a href="{{ routes.cart_url }}">{{ 'reeltap.view_cart' | t | escape }}</a></details>
       <div data-rt-status class="rt-status" role="status" aria-live="polite"></div>
     </dialog>
