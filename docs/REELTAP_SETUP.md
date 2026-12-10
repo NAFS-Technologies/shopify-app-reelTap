@@ -21,6 +21,10 @@ ReelTap CI runs the offline checks, application build and storefront browser tes
 
 The workflow checks the existing runtime's health. Runtime code changes must also be rolled out on the host described below.
 
+## Shopify App Store release
+
+`shopify.app.public.toml` targets the public ReelTap registration and uses `https://reeltap-app.stores.nafs.tech`. Give the public runtime its own Shopify credentials, persistent volume and sync secret. Leave `SHOPIFY_APP_DISTRIBUTION` unset for the public runtime. Use `npm run preflight:public` with the public runtime environment, then validate using `shopify app config validate --config shopify.app.public.toml`. Release the public app version using `shopify app deploy --config shopify.app.public.toml` after provisioning its runtime. Complete the [App Store checklist](launch/APP_STORE_CHECKLIST.md) before submitting the listing for Shopify review.
+
 ## Aura by Athina hosting
 
 The runtime is provisioned on the NAFS Hostinger server at `https://reeltap.stores.nafs.tech`. LiteSpeed proxies to the app on loopback port `3531`. The Compose project lives in `/srv/nafs-reeltap`. Keep runtime settings and encryption keys in `/etc/nafs-reeltap` with root-only permissions. The `nafs-reeltap` systemd service starts after `nafs-reeltap-storage` mounts the LUKS volume. Check `/healthz` after deployment.

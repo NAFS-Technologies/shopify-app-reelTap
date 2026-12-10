@@ -1,0 +1,191 @@
+# This file stores configurations for your Shopify app.
+client_id = "ed18e7e7d1b0e8d695bd4d3549c5b84b"
+name = "ReelTap"
+application_url = "https://reeltap-app.stores.nafs.tech"
+embedded = true
+
+[build]
+automatically_update_urls_on_dev = false
+
+[auth]
+redirect_urls = ["https://reeltap-app.stores.nafs.tech/auth/callback"]
+
+[network_access]
+allowed_sources = ["https://www.instagram.com", "https://www.tiktok.com"]
+
+[access_scopes]
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
+scopes = "read_products,write_files,write_pixels,read_customer_events,read_orders"
+
+[webhooks]
+api_version = "2026-10"
+
+  # Handled by: /app/routes/webhooks.app.uninstalled.tsx
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/uninstalled"
+  topics = ["app/uninstalled"]
+
+  # Handled by: /app/routes/webhooks.app.scopes_update.tsx
+  [[webhooks.subscriptions]]
+  topics = [ "app/scopes_update" ]
+  uri = "/webhooks/app/scopes_update"
+
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/privacy"
+  compliance_topics = ["customers/data_request","customers/redact","shop/redact"]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders/paid"
+  topics = ["orders/paid"]
+  include_fields = ["id","admin_graphql_api_id","test","cancelled_at","financial_status","currency","created_at","updated_at","line_items","refunds"]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders/cancelled"
+  topics = ["orders/cancelled"]
+  include_fields = ["id","admin_graphql_api_id","test","currency","created_at","updated_at","line_items","refunds"]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders/updated"
+  topics = ["orders/updated"]
+  include_fields = ["id","admin_graphql_api_id","test","cancelled_at","financial_status","currency","created_at","updated_at","line_items","refunds"]
+
+[metaobjects.app.reeltap_video]
+name = "ReelTap video"
+access.admin = "merchant_read"
+access.storefront = "public_read"
+capabilities.publishable = true
+display_name_field = "title"
+
+[metaobjects.app.reeltap_video.fields.title]
+name = "Title"
+type = "single_line_text_field"
+required = true
+
+[metaobjects.app.reeltap_video.fields.platform]
+name = "Platform"
+type = "single_line_text_field"
+required = true
+
+[metaobjects.app.reeltap_video.fields.external_id]
+name = "Source ID"
+type = "single_line_text_field"
+
+[metaobjects.app.reeltap_video.fields.permalink]
+name = "Original link"
+type = "url"
+
+[metaobjects.app.reeltap_video.fields.video_file]
+name = "Shopify video"
+type = "file_reference"
+
+[metaobjects.app.reeltap_video.fields.playlist]
+name = "Playlist"
+type = "single_line_text_field"
+
+[metaobjects.app.reeltap_video.fields.products]
+name = "Tagged products"
+type = "list.product_reference"
+
+[metaobjects.app.reeltap_video.fields.thumbnail]
+name = "Cover image"
+type = "list.file_reference"
+
+[metaobjects.app.reeltap_video.fields.transcript]
+name = "Transcript"
+type = "multi_line_text_field"
+
+[metaobjects.app.reeltap_source]
+name = "ReelTap source"
+access.admin = "merchant_read"
+access.storefront = "none"
+display_name_field = "username"
+
+[metaobjects.app.reeltap_source.fields.username]
+name = "Instagram username"
+type = "single_line_text_field"
+required = true
+
+[metaobjects.app.reeltap_playlist]
+name = "ReelTap playlist"
+access.admin = "merchant_read"
+access.storefront = "public_read"
+display_name_field = "title"
+
+[metaobjects.app.reeltap_playlist.fields.title]
+name = "Title"
+type = "single_line_text_field"
+required = true
+
+[metaobjects.app.reeltap_playlist.fields.videos]
+name = "Ordered videos"
+type = "list.metaobject_reference<$app:reeltap_video>"
+
+[metaobjects.app.reeltap_video.fields.imported_at]
+name = "Imported at"
+type = "date_time"
+[metaobjects.app.reeltap_video.fields.timing]
+name = "Timed products"
+type = "json"
+[metaobjects.app.reeltap_video.fields.captions]
+name = "Caption cues"
+type = "json"
+[metaobjects.app.reeltap_video.fields.caption_source]
+name = "WebVTT source"
+type = "multi_line_text_field"
+[metaobjects.app.reeltap_playlist.fields.rule_kind]
+name = "Playlist type"
+type = "single_line_text_field"
+[metaobjects.app.reeltap_playlist.fields.rule_value]
+name = "Rule value"
+type = "single_line_text_field"
+
+[metaobjects.app.reeltap_video.fields.source_caption]
+name = "Original social caption"
+type = "multi_line_text_field"
+[metaobjects.app.reeltap_video.fields.creator]
+name = "Creator"
+type = "single_line_text_field"
+[metaobjects.app.reeltap_video.fields.posted_at]
+name = "Social publication date"
+type = "date_time"
+[metaobjects.app.reeltap_video.fields.social_cover]
+name = "Provider cover URL"
+type = "url"
+[metaobjects.app.reeltap_video.fields.cover_expires]
+name = "Provider cover expiry"
+type = "date_time"
+
+[metaobjects.app.reeltap_widget]
+name = "ReelTap widget preset"
+access.admin = "merchant_read"
+access.storefront = "public_read"
+display_name_field = "title"
+[metaobjects.app.reeltap_widget.fields.title]
+name = "Name"
+type = "single_line_text_field"
+required = true
+[metaobjects.app.reeltap_widget.fields.config]
+name = "Widget configuration"
+type = "json"
+required = true
+
+[metaobjects.app.reeltap_video.fields.health_status]
+name = "Provider health status"
+type = "single_line_text_field"
+[metaobjects.app.reeltap_video.fields.health_checked_at]
+name = "Last provider diagnostic"
+type = "date_time"
+
+[metaobjects.app.reeltap_product_feed]
+name = "ReelTap product feed index"
+access.admin = "merchant_read"
+access.storefront = "public_read"
+display_name_field = "product_key"
+[metaobjects.app.reeltap_product_feed.fields.product_key]
+name = "Product index key"
+type = "single_line_text_field"
+required = true
+[metaobjects.app.reeltap_product_feed.fields.videos]
+name = "Indexed video references"
+type = "list.metaobject_reference<$app:reeltap_video>"
