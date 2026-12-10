@@ -27,6 +27,8 @@ The workflow checks the existing runtime's health. Runtime code changes must als
 
 The public services are `nafs-reeltap-public`, `nafs-reeltap-public-sync.timer`, and `nafs-reeltap-public-backup.timer`. Encrypted daily backups are retained for 14 days in `/var/backups/nafs-reeltap-public`. Use `systemctl restart nafs-reeltap-public` and check `/healthz` after rolling out a new image.
 
+Build the production image with `--build-arg SHOPIFY_APP_URL=https://reeltap-app.stores.nafs.tech` so React Router recognizes the HTTPS app origin for form submissions forwarded by the host proxy.
+
 Use `npm run preflight:public` with the public runtime environment and validate using `shopify app config validate --config shopify.app.public.toml`. Release a version using `shopify app deploy --config shopify.app.public.toml`. Shopify requires Level 1 protected customer data access for the order attribution webhooks in this configuration. Complete the [App Store checklist](launch/APP_STORE_CHECKLIST.md) before submitting the listing for Shopify review.
 
 Set `REELTAP_REQUIRE_DATA_AGREEMENT=true`, `REELTAP_PRIVACY_URL=https://reeltap-app.stores.nafs.tech/privacy.html`, and `REELTAP_TERMS_URL=https://reeltap-app.stores.nafs.tech/merchant-data-processing-agreement.html` in the public runtime. Merchants accept the current revision in Analytics → Tracking before enabling analytics. When materially changing the agreement, update both the version in `app/reeltap/data-agreement.server.ts` and the published document. Provide the agreement link in the listing’s terms field where available.
