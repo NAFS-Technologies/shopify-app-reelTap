@@ -3,7 +3,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
 WORKDIR /app
 COPY . .
 RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci --include=dev --no-audit --no-fund
-RUN DATABASE_URL=file:dev.sqlite npx prisma generate && npm run build
+ARG SHOPIFY_APP_URL=""
+RUN DATABASE_URL=file:dev.sqlite npx prisma generate && SHOPIFY_APP_URL="$SHOPIFY_APP_URL" npm run build
 RUN npm prune --omit=dev --no-audit --no-fund
 
 FROM node:22-bookworm-slim AS runtime
