@@ -1,7 +1,7 @@
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { Outlet, useLoaderData, useRouteError, useNavigation } from "react-router";
+import { Outlet, useLoaderData, useRouteError, useNavigation, useNavigate } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
-import {useEffect} from "react";
+import {useEffect,type MouseEvent} from "react";
 import {useAppBridge} from "@shopify/app-bridge-react";
 import "../reeltap/admin.css";
 import "../reeltap/creative.css";
@@ -19,7 +19,28 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return { apiKey: process.env.SHOPIFY_API_KEY || "", enforced, pricing };
 };
 
-function AdminContent(){const navigation=useNavigation(),shopify=useAppBridge();useEffect(()=>{shopify.loading(navigation.state!=="idle");return()=>shopify.loading(false);},[navigation.state,shopify]);return <div className="rt-admin"><Outlet/></div>;}
+function AdminContent() {
+  const navigation=useNavigation(),navigate=useNavigate(),shopify=useAppBridge();
+  useEffect(()=>{shopify.loading(navigation.state!=="idle");return()=>shopify.loading(false);},[navigation.state,shopify]);
+
+  function followAdminLink(event: MouseEvent<HTMLDivElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.nativeEvent.composedPath().find(node =>
+      node instanceof Element && node.matches("a[href], s-link[href], s-button[href]"),
+    ) as Element | undefined;
+    if (!link || link.hasAttribute("download")) return;
+    const target = link.getAttribute("target");
+    if (target && target !== "_self") return;
+    const url = new URL(link.getAttribute("href")!, window.location.href);
+    if (url.origin !== window.location.origin || (url.pathname !== "/app" && !url.pathname.startsWith("/app/"))) return;
+
+    // Keep App Bridge active so it can authorize React Router's loader requests.
+    event.preventDefault();
+    void navigate(url.pathname + url.search + url.hash);
+  }
+
+  return <div className="rt-admin" onClickCapture={followAdminLink}><Outlet/></div>;
+}
 export default function App() {
   const { apiKey,enforced,pricing } = useLoaderData<typeof loader>();
 
