@@ -9,34 +9,41 @@ import {useFetcher,useLoaderData} from "react-router";
 import {authenticate} from "../shopify.server";
 import {report,pixelStatus,enablePixel,disablePixel,experimentReport} from "../reeltap/analytics.server";
 import {listVideos,videoView,productNames} from "../reeltap/shopify-content.server";
+import {acceptDataAgreement,pendingDataAgreement} from "../reeltap/data-agreement.server";
 export async function loader({request}:LoaderFunctionArgs){
   const {admin,session}=await authenticate.admin(request);
   const raw=Number(new URL(request.url).searchParams.get("days")),days=[7,30,90].includes(raw)?raw:30;
-  const [data,prior,pixel,library]=await Promise.all([report(session.shop,days),days<=30?report(session.shop,days,days):Promise.resolve(null),pixelStatus(admin,session.shop),listVideos(admin,null,100)]);
+  const [data,prior,pixel,library,agreement]=await Promise.all([report(session.shop,days),days<=30?report(session.shop,days,days):Promise.resolve(null),pixelStatus(admin,session.shop),listVideos(admin,null,100),pendingDataAgreement(session.shop)]);
   const ids=[...new Set(data.productSales.map(p=>p.id).filter(Boolean))].slice(0,100);
-  return {data,prior,pixel,days,trend:await engagementTrend(session.shop,days),experiments:await experimentReport(session.shop,days),productTitles:await productNames(admin,ids),names:Object.fromEntries(library.nodes.map(v=>{const video=videoView(v);return [video.handle,video.title];}))};
+  return {data,prior,pixel,days,agreement,trend:await engagementTrend(session.shop,days),experiments:await experimentReport(session.shop,days),productTitles:await productNames(admin,ids),names:Object.fromEntries(library.nodes.map(v=>{const video=videoView(v);return [video.handle,video.title];}))};
 }
 export async function action({request}:ActionFunctionArgs){
-  const {admin,session}=await authenticate.admin(request);
+  const {admin,session,sessionToken}=await authenticate.admin(request);
   const form=await request.formData();
   try{
-    if(form.get("intent")==="enable"){await requireActivePlan(admin,session.shop);await enablePixel(admin,session.shop);}
+    if(form.get("intent")==="enable"){
+      await requireActivePlan(admin,session.shop);
+      await acceptDataAgreement(session.shop,sessionToken.sub,form.get("acceptedAgreement"));
+      await enablePixel(admin,session.shop);
+    }
     else if(form.get("intent")==="disable")await disablePixel(admin,session.shop);
     else throw new Error("Unknown action.");
     return {error:false,message:"Analytics settings updated."};
   }catch(e){return {error:true,message:e instanceof Error?e.message:"Settings update failed."};}
 }
 export default function Analytics(){
-  const {data,prior,pixel,days,names,productTitles,experiments,trend}=useLoaderData<typeof loader>(),f=useFetcher<typeof action>(),c=data.counts;
+  const {data,prior,pixel,days,names,productTitles,experiments,trend,agreement}=useLoaderData<typeof loader>(),f=useFetcher<typeof action>(),c=data.counts;
   const [view,setView]=useState("overview");
+  const [acceptedAgreement,setAcceptedAgreement]=useState<string|null>(null);
   const format=(rows:{id:string;currency:string;amount:number}[],id:string)=>rows.filter(r=>r.id===id).map(r=>r.amount.toLocaleString(undefined,{style:"currency",currency:r.currency})).join(" · ")||"—";
   const exportCSV=()=>{const rows=[["Video","Title","Impressions","Opens","Plays","Items added","Paid merchandise"],...data.videos.map(v=>[v.id,names[v.id]||v.id,v.metrics.impression||0,v.metrics.open||0,v.metrics.play||0,v.metrics.add_to_cart||0,format(data.videoSales,v.id)])];const url=URL.createObjectURL(new Blob([csvRows(rows)],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="reeltap-video-performance-"+days+"-days.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
   const change=prior?percentChange(c.open||0,prior.counts.open||0):null;
   return <s-page heading="Analytics" inlineSize="large"><WorkspaceNav area="analytics"/><s-button slot="secondary-actions" onClick={exportCSV}>Export CSV</s-button>
     <s-section><div className="rt-workspace-nav" role="group" aria-label="Analytics report">{[["overview","Overview"],["videos","Videos"],["products","Products"],["widgets","Widgets"],["experiments","Experiments"],["tracking","Tracking"]].map(([id,label])=><button key={id} type="button" className="rt-tab-button" aria-pressed={view===id} onClick={()=>setView(id)}>{label}</button>)}</div><nav className="rt-view-switch rt-date-switch" aria-label="Report period">{[7,30,90].map(d=><a key={d} href={"/app/analytics?days="+d} aria-current={days===d?"page":undefined}>{d} days</a>)}</nav></s-section><div hidden={view!=="tracking"}><s-section heading="Tracking">
       <s-paragraph>When tracking is enabled, engagement is collected through Shopify’s analytics-consent gate. Cart-line attribution requires both analytics and marketing processing permission and is estimated from authenticated order webhooks. Disabling tracking stops new attribution, while previously attributed orders can still be reconciled.</s-paragraph>
+      {agreement&&!pixel.configured&&<p><label><input type="checkbox" checked={acceptedAgreement===agreement} onChange={event=>setAcceptedAgreement(event.currentTarget.checked?agreement:null)} /> I am authorized to accept the <a href="/merchant-data-processing-agreement.html" target="_blank" rel="noreferrer">Merchant Data Processing Agreement</a> for this store.</label>{" "}<a href="/privacy.html" target="_blank" rel="noreferrer">Privacy policy</a></p>}
       <s-stack direction="inline" gap="base"><s-badge tone={pixel.enabled&&pixel.configured?"success":"neutral"}>{pixel.enabled&&pixel.configured?"Pixel active":"Pixel inactive or setup required"}</s-badge>
-        <s-button disabled={f.state!=="idle"||!pixel.available} onClick={()=>f.submit({intent:pixel.configured?"disable":"enable"},{method:"POST"})}>{pixel.configured?"Disable tracking":"Enable or repair tracking"}</s-button>
+        <s-button disabled={f.state!=="idle"||!pixel.available||Boolean(!pixel.configured&&agreement&&acceptedAgreement!==agreement)} onClick={()=>f.submit({intent:pixel.configured?"disable":"enable",acceptedAgreement:acceptedAgreement??""},{method:"POST"})}>{pixel.configured?"Disable tracking":"Enable or repair tracking"}</s-button>
       </s-stack>
       {!pixel.available&&<s-banner tone="warning">Pixel status unavailable. Check Shopify extension deployment and access scopes.</s-banner>}
       {f.data&&<s-banner tone={f.data.error?"critical":"success"}>{f.data.message}</s-banner>}

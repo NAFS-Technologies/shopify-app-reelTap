@@ -19,4 +19,7 @@ with sqlite3.connect(":memory:") as db:
     assert {"allowUploads","uploadCount"} <= {row[1] for row in db.execute("PRAGMA table_info(ReelIntake)")}
     assert {"intakeId","uploadTicket","fileId","cleanupAt"} <= {row[1] for row in db.execute("PRAGMA table_info(ReelSubmission)")}
     assert "kind" in {row[1] for row in db.execute("PRAGMA table_info(ReelUpload)")}
+    agreement = db.execute("PRAGMA table_info(ReelDataAgreement)").fetchall()
+    assert {row[1] for row in agreement} == {"shop", "version", "staffId", "acceptedAt"}
+    assert [row[1] for row in agreement if row[5]] == ["shop", "version"]
     print("PASS integrity_check and required tables/columns")

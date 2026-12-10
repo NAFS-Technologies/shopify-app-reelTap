@@ -21,6 +21,16 @@ ReelTap CI runs the offline checks, application build and storefront browser tes
 
 The workflow checks the existing runtime's health. Runtime code changes must also be rolled out on the host described below.
 
+## Shopify App Store release
+
+`shopify.app.public.toml` targets the public ReelTap registration and uses `https://reeltap-app.stores.nafs.tech`. The public Compose project lives in `/srv/nafs-reeltap-public` on the NAFS Hostinger server. It listens on localhost port `3532` and stores SQLite in its own directory on the encrypted volume mounted by `nafs-reeltap-storage`. Credentials and the sync secret live in `/etc/nafs-reeltap-public/runtime.env`. Leave `SHOPIFY_APP_DISTRIBUTION` unset for this runtime.
+
+The public services are `nafs-reeltap-public`, `nafs-reeltap-public-sync.timer`, and `nafs-reeltap-public-backup.timer`. Encrypted daily backups are retained for 14 days in `/var/backups/nafs-reeltap-public`. Use `systemctl restart nafs-reeltap-public` and check `/healthz` after rolling out a new image.
+
+Use `npm run preflight:public` with the public runtime environment and validate using `shopify app config validate --config shopify.app.public.toml`. Release a version using `shopify app deploy --config shopify.app.public.toml`. Shopify requires Level 1 protected customer data access for the order attribution webhooks in this configuration. Complete the [App Store checklist](launch/APP_STORE_CHECKLIST.md) before submitting the listing for Shopify review.
+
+Set `REELTAP_REQUIRE_DATA_AGREEMENT=true`, `REELTAP_PRIVACY_URL=https://reeltap-app.stores.nafs.tech/privacy.html`, and `REELTAP_TERMS_URL=https://reeltap-app.stores.nafs.tech/merchant-data-processing-agreement.html` in the public runtime. Merchants accept the current revision in Analytics → Tracking before enabling analytics. When materially changing the agreement, update both the version in `app/reeltap/data-agreement.server.ts` and the published document. Provide the agreement link in the listing’s terms field where available.
+
 ## Aura by Athina hosting
 
 The runtime is provisioned on the NAFS Hostinger server at `https://reeltap.stores.nafs.tech`. LiteSpeed proxies to the app on loopback port `3531`. The Compose project lives in `/srv/nafs-reeltap`. Keep runtime settings and encryption keys in `/etc/nafs-reeltap` with root-only permissions. The `nafs-reeltap` systemd service starts after `nafs-reeltap-storage` mounts the LUKS volume. Check `/healthz` after deployment.

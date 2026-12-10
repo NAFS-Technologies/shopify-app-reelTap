@@ -5,6 +5,7 @@ import {normalizeEvent,taggedLines,hasTaggedLine} from "./analytics-core.mjs";
 import {experimentEvent,compareArms} from "./experiment.mjs";
 import {validShopDomain,createLimiter} from "./rate.mjs";
 import {snapshotDecision} from "./order-snapshot.mjs";
+import {dataAgreementRequired} from "./data-agreement.server";
 const dayMs=86400000;
 const digest=(value:string)=>createHmac("sha256",process.env.SHOPIFY_API_SECRET||"").update(value).digest("hex");
 export const orderHash=(shop:string,id:string)=>digest(shop+":order:"+id.replace(/^gid:\/\/shopify\/Order\//,""));
@@ -89,12 +90,13 @@ export async function cancelOrder(shop:string,payload:OrderPayload){
   if(!hasTaggedLine(payload)&&!await db.reelOrder.findUnique({where:{id:hash}}))return;
   if(!await db.session.findFirst({where:{shop,isOnline:false},select:{id:true}}))return;
   await db.$transaction(async tx=>{
+    if(dataAgreementRequired()&&!await tx.reelOrder.findUnique({where:{id:hash}})&&!await tx.reelPixel.findUnique({where:{shop}}))return;
     await tx.reelOrder.upsert({where:{id:hash},create:{id:hash,shop,cancelled:true},update:{cancelled:true}});
     await tx.reelSale.deleteMany({where:{orderId:hash}});
   });
 }
 export async function removeShopData(shop:string){
-  await db.$transaction([db.reelSale.deleteMany({where:{shop}}),db.reelOrder.deleteMany({where:{shop}}),db.reelEvent.deleteMany({where:{shop}}),db.reelPixel.deleteMany({where:{shop}}),db.reelUpload.deleteMany({where:{shop}}),db.reelSyncState.deleteMany({where:{shop}}),db.reelTikTok.deleteMany({where:{shop}}),db.reelOAuthState.deleteMany({where:{shop}}),db.reelPrivacyRequest.deleteMany({where:{shop}}),db.reelCampaign.deleteMany({where:{shop}}),db.reelIntake.deleteMany({where:{shop}}),db.reelSubmission.deleteMany({where:{shop}}),db.reelUsage.deleteMany({where:{shop}}),db.reelCreator.deleteMany({where:{shop}}),db.reelExperiment.deleteMany({where:{shop}}),db.reelOperation.deleteMany({where:{shop}}),db.reelWeeklyReport.deleteMany({where:{shop}}),db.reelCommissionSnapshot.deleteMany({where:{shop}}),db.reelOnboarding.deleteMany({where:{shop}}),db.session.deleteMany({where:{shop}})]);
+  await db.$transaction([db.reelSale.deleteMany({where:{shop}}),db.reelOrder.deleteMany({where:{shop}}),db.reelEvent.deleteMany({where:{shop}}),db.reelPixel.deleteMany({where:{shop}}),db.reelDataAgreement.deleteMany({where:{shop}}),db.reelUpload.deleteMany({where:{shop}}),db.reelSyncState.deleteMany({where:{shop}}),db.reelTikTok.deleteMany({where:{shop}}),db.reelOAuthState.deleteMany({where:{shop}}),db.reelPrivacyRequest.deleteMany({where:{shop}}),db.reelCampaign.deleteMany({where:{shop}}),db.reelIntake.deleteMany({where:{shop}}),db.reelSubmission.deleteMany({where:{shop}}),db.reelUsage.deleteMany({where:{shop}}),db.reelCreator.deleteMany({where:{shop}}),db.reelExperiment.deleteMany({where:{shop}}),db.reelOperation.deleteMany({where:{shop}}),db.reelWeeklyReport.deleteMany({where:{shop}}),db.reelCommissionSnapshot.deleteMany({where:{shop}}),db.reelOnboarding.deleteMany({where:{shop}}),db.session.deleteMany({where:{shop}})]);
 }
 export async function redactOrders(shop:string,ids:(string|number)[]){
   const hashes=ids.map(String).filter(id=>/^\d{1,30}$/.test(id)).map(id=>orderHash(shop,id));

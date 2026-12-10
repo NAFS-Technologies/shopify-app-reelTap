@@ -2,11 +2,16 @@
 import json, re, tomllib
 from pathlib import Path
 root = Path(__file__).resolve().parents[1]
-app = tomllib.loads((root / "shopify.app.toml").read_text())
-assert app["name"] in {"ReelTap", "ReelTap for Aura"} and app["embedded"] is True
-for sub in app.get("webhooks", {}).get("subscriptions", []):
-    route = sub["uri"].strip("/").replace("/", ".")
-    assert any((root / "app/routes" / (route + ext)).exists() for ext in (".ts", ".tsx")), route
+aura = tomllib.loads((root / "shopify.app.toml").read_text())
+public = tomllib.loads((root / "shopify.app.public.toml").read_text())
+assert (aura["name"], public["name"]) == ("ReelTap for Aura", "ReelTap")
+for key in ("client_id", "application_url"):
+    assert public[key] and aura[key] != public[key], key
+for app in (aura, public):
+    assert app["embedded"] is True
+    for sub in app.get("webhooks", {}).get("subscriptions", []):
+        route = sub["uri"].strip("/").replace("/", ".")
+        assert any((root / "app/routes" / (route + ext)).exists() for ext in (".ts", ".tsx")), route
 theme = root / "extensions/reeltap-theme"
 for path in theme.glob("blocks/*.liquid"):
     source = path.read_text()

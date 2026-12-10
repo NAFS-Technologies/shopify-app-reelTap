@@ -63,6 +63,15 @@ model ReelPixel {
   shop String @id
   keyHash String
 }
+
+model ReelDataAgreement {
+  shop       String
+  version    String
+  staffId    String
+  acceptedAt DateTime @default(now())
+
+  @@id([shop, version])
+}
 model ReelEvent {
   id String @id
   shop String

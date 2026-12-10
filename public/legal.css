@@ -1,0 +1,6 @@
+html { color-scheme: light; }
+body { margin: 0; color: #202225; background: #fff; font: 1rem/1.65 system-ui, sans-serif; }
+main { max-width: 46rem; margin: auto; padding: 2.5rem 1.25rem 4rem; }
+h1, h2 { line-height: 1.25; }
+h2 { margin-top: 2rem; font-size: 1.3rem; }
+a { color: #184c9a; }
