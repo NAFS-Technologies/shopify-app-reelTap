@@ -30,7 +30,7 @@ Follow-up fixes:
 
 A separate Shopify App Window remains intentionally deferred until the real Shopify host can verify dirty-state protection and the resource picker. Shopify documents the full-screen App Window, but host-specific save-bar/close and nested picker behavior must be validated before making it the editor default.
 
-When building a runtime image, pass the deployment’s HTTPS app URL as the `SHOPIFY_APP_URL` build argument along with the full commit as `REELTAP_BUILD_SHA`. React Router uses the app hostname when validating embedded form submissions behind the TLS proxy. The existing healthz body remains "ok"; it adds X-ReelTap-Revision only for a valid full SHA. Run node scripts/verify-runtime.mjs https://reeltap.stores.nafs.tech/healthz FULL_GIT_SHA after the host deployment. Missing or mismatched revision is a failed verification, not a reason to invent a deployment result. No host credential or deploy hook is added.
+Runtime revision verification: when building the application Docker image, pass the exact checked-out full commit as build argument REELTAP_BUILD_SHA. The existing healthz body remains "ok"; it adds X-ReelTap-Revision only for a valid full SHA. Run node scripts/verify-runtime.mjs https://reeltap.stores.nafs.tech/healthz FULL_GIT_SHA after the host deployment. Missing or mismatched revision is a failed verification, not a reason to invent a deployment result. No host credential or deploy hook is added.
 
 Real store, iPhone Safari, Android, screen readers, 200% zoom and actual Web Vitals still require acceptance in the merchant environment.
 
