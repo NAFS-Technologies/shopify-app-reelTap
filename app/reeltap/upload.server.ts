@@ -9,8 +9,10 @@ export async function beginUpload(admin:Admin,shop:string,name:string,mime:strin
   const result=await gql<{stagedUploadsCreate:{stagedTargets:Target[];userErrors:{message:string}[]}}>(admin,
     "mutation StageVideo($input:[StagedUploadInput!]!){stagedUploadsCreate(input:$input){stagedTargets{url resourceUrl parameters{name value}} userErrors{message}}}",
     {input:[{filename:name,mimeType:mime,fileSize:String(size),resource:"VIDEO",httpMethod:"POST"}]});
-  const target=result.stagedUploadsCreate.stagedTargets[0];
-  if(result.stagedUploadsCreate.userErrors.length||!target||!target.url.startsWith("https://")||!target.resourceUrl.startsWith("https://"))throw new Error("Shopify could not prepare the video upload.");
+  const {stagedTargets, userErrors}=result.stagedUploadsCreate;
+  if(userErrors.length)throw new Error(userErrors[0].message);
+  const target=stagedTargets[0];
+  if(!target?.url?.startsWith("https://")||!target.resourceUrl?.startsWith("https://"))throw new Error("Shopify could not prepare the video upload.");
   const ticket=randomUUID();
   await db.reelUpload.create({data:{id:ticket,shop,resourceUrl:target.resourceUrl,expiresAt:new Date(Date.now()+3600000)}});
   return {ticket,url:target.url,parameters:target.parameters};
