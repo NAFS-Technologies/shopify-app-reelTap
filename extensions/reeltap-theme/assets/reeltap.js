@@ -5,6 +5,13 @@
   let cartRevision=0,cartBusy=false,activeDialog = null, savedOverflow = "", sharedOpened=false, privacyRequested=false, activePreview=null, mutedPreference=true, captionsPreference=false;
   const stopPreview=()=>{if(activePreview){const video=activePreview;activePreview=null;video.pause();video.removeAttribute("src");video.load();video.remove();}};
   const resumePositions=new Map();
+  function shuffle(items) {
+    for (let i=items.length-1;i>0;i--) {
+      const j=Math.floor(Math.random()*(i+1));
+      [items[i],items[j]]=[items[j],items[i]];
+    }
+    return items;
+  }
   const permission=(purpose)=>{
     try{
       const privacy=window.Shopify?.customerPrivacy;
@@ -40,6 +47,9 @@
     const recent=root.dataset.rtLayout==="recent";
     const track=root.querySelector(".rt-track"),cardObservers=[];
     let currentPage=location.href,pageLoading=false,pageRequest=null;
+    const libraryTemplate=root.nextElementSibling;
+    const library=libraryTemplate?.matches("template[data-rt-discovery]")&&libraryTemplate.dataset.rtDiscovery===root.dataset.rtWidget&&root.dataset.rtSection?libraryTemplate:null;
+    let discovery=null;
     const pageLink=direction=>root.dataset.rtLayout==="feed"&&root.dataset.rtSection?root.querySelector("[data-rt-page-"+direction+"]"):null;
     const content = dialog.querySelector("[data-rt-content]");
     const immersive=dialog.classList.contains("rt-immersive"),mobileQuery=window.matchMedia("(max-width: 749px)");
@@ -296,10 +306,12 @@
 
     function updateNeighbors() {
       for (const button of neighbors) {
-        const neighborIndex=(index+Number(button.dataset.rtNeighbor)+slides.length)%slides.length;
-        const card=originalCards[neighborIndex];
+        const adjacent=index+Number(button.dataset.rtNeighbor);
+        const neighborIndex=discovery?adjacent:(adjacent+slides.length)%slides.length;
+        const slide=slides[neighborIndex];
+        const card=discovery?originalCards.find(item=>item.dataset.rtVideo===slide?.dataset.rtVideo):originalCards[neighborIndex];
         const image=card?.querySelector(".rt-poster img");
-        const poster=image?.currentSrc||image?.getAttribute("src");
+        const poster=image?.currentSrc||image?.getAttribute("src")||slide?.content.querySelector("video")?.getAttribute("poster");
         button.hidden=slides.length<2||!poster;
         if(button.hidden)continue;
         button.querySelector("img").src=poster;
@@ -358,16 +370,19 @@
     }
     let cueObserver=null;
     const clear = () => {viewRevision++;quickForm=null;cueObserver?.disconnect();cueObserver=null;resizeCues=()=>{};releasePrefetch();const current=content.querySelector("video"),key=slides[index]?.dataset.rtVideo;if(current&&key){resumePositions.set(key,current.ended?0:current.currentTime);if(resumePositions.size>100)resumePositions.delete(resumePositions.keys().next().value);}if(progress)progress.value=0;disposeProvider();disposeProvider=()=>{};flushWatch(); flushWatch=()=>{}; content.querySelectorAll("video").forEach(v => v.pause()); content.replaceChildren(); };
+    function updateNavigation() {
+      const wraps=!discovery&&watchBuy&&slides.length>1;
+      prev.disabled=pageLoading||(!wraps&&index===0&&(Boolean(discovery)||!pageLink("prev")));
+      next.disabled=pageLoading||(!wraps&&!discovery&&index===slides.length-1&&!pageLink("next"));
+    }
     function show(i) {
       if (i < 0 || i >= slides.length) return;
       pausePreview();stopPreview();clear(); index = i; status.textContent = "";
       if(playerCartStatus)playerCartStatus.textContent="";
       rememberVideo(slides[i]?.dataset.rtVideo); emit("open");emitExperiment("experiment_exposure");
       content.append(slides[i].content.cloneNode(true));viewRevision++;enhanceVariants();prepareDock();
-      dialog.querySelector("[data-rt-position]").textContent = (i + 1) + " / " + slides.length;
-      const canWrap=watchBuy&&slides.length>1;
-      prev.disabled = pageLoading||(!canWrap&&i===0&&!pageLink("prev"));
-      next.disabled = pageLoading||(!canWrap&&i===slides.length-1&&!pageLink("next"));
+      dialog.querySelector("[data-rt-position]").textContent = discovery?String(discovery.offset+i+1):(i+1)+" / "+slides.length;
+      updateNavigation();
       const video = content.querySelector("video");
       updateNeighbors();
       connectPlayback(video);
@@ -396,17 +411,86 @@
         flushWatch=()=>{if(seconds>=1)emit("watch",videoId,Math.min(300,Math.floor(seconds)));seconds=0;};
         video.addEventListener("ended",()=>{
           if(reduced()||document.hidden||index!==i||!dialog.open||!video.isConnected)return;
-          const autoNext=!mini&&!adding&&!shopping&&!bag?.open&&(root.dataset.rtLayout==="feed"||root.dataset.rtNext==="true")&&(canWrap||i<slides.length-1||pageLink("next"));
+          const autoNext=!mini&&!adding&&!shopping&&!bag?.open&&(root.dataset.rtLayout==="feed"||root.dataset.rtNext==="true")&&(discovery||watchBuy&&slides.length>1||i<slides.length-1||pageLink("next"));
           if(autoNext){navigate(i+1);return;}
           if(!shopping&&!adding&&!bag?.open&&root.dataset.rtAutoplay!=="false"){video.currentTime=0;video.play().catch(()=>{});}
         });
         if(!reduced()&&!document.hidden&&root.dataset.rtAutoplay!=="false"){video.muted=mutedPreference;video.playsInline=true;video.play().catch(()=>{if(!video.isConnected||!dialog.open||document.hidden)return;video.muted=true;video.play().catch(()=>{});});}
       }
     }
+    function beginDiscovery(start) {
+      const total=Number(library?.dataset.rtPages);
+      const first=Number(library?.dataset.rtPage);
+      const param=library?.dataset.rtPageParam;
+      if(!Number.isInteger(total)||total<1||total>3125||!Number.isInteger(first)||first<1||first>total||!/^page(?:_[a-z0-9]+)?$/i.test(param||""))return;
+      const pages=Array.from({length:total},(_,index)=>index+1);
+      discovery={origin:slides,pages,pending:shuffle([...pages]),first,param,queue:[],seen:new Set([start.dataset.rtVideo]),offset:0};
+      slides=[start];
+    }
+    async function discoveryBatch(state,page,signal) {
+      if(page===state.first)return library;
+      const url=new URL(location.href);
+      url.searchParams.delete("reeltap");
+      url.searchParams.set(state.param,String(page));
+      url.searchParams.set("section_id",root.dataset.rtSection);
+      const response=await fetch(url,{headers:{Accept:"text/html"},credentials:"same-origin",signal});
+      if(!response.ok)throw new Error("Discovery page unavailable");
+      const html=await response.text();
+      if(html.length>2000000)throw new Error("Discovery page too large");
+      const doc=new DOMParser().parseFromString(html,"text/html");
+      const batch=[...doc.querySelectorAll("template[data-rt-discovery]")].find(node=>node.dataset.rtDiscovery===baseWidget&&Number(node.dataset.rtPage)===page);
+      if(!batch)throw new Error("Discovery page missing");
+      return batch;
+    }
+    async function nextDiscoverySlide(state,signal) {
+      for(let attempt=0;!state.queue.length&&attempt<3;attempt++){
+        if(!state.pending.length){
+          if(state.seen.size<2)return null;
+          state.seen=new Set([slides[index].dataset.rtVideo]);
+          state.pending=shuffle([...state.pages]);
+        }
+        const page=state.pending.at(-1);
+        const batch=await discoveryBatch(state,page,signal);
+        if(signal.aborted||discovery!==state)return null;
+        state.pending.pop();
+        for(const slide of shuffle([...batch.content.querySelectorAll("template[data-rt-slide]")]).slice(0,8)){
+          const key=slide.dataset.rtVideo;
+          if(!key||state.seen.has(key))continue;
+          state.seen.add(key);
+          const copy=document.importNode(slide,true);
+          copy.dataset.rtDiscoveryPage=String(page);
+          state.queue.push(copy);
+        }
+      }
+      return state.queue.shift();
+    }
+    async function advanceDiscovery() {
+      const state=discovery,controller=new AbortController();
+      pageRequest=controller;pageLoading=true;updateNavigation();
+      const focused=content.contains(document.activeElement)||dock?.contains(document.activeElement);
+      dialog.setAttribute("aria-busy","true");
+      status.textContent=t("loading_page","Loading more videos…");
+      const timeout=setTimeout(()=>controller.abort(),10000);
+      try{
+        const slide=await nextDiscoverySlide(state,controller.signal);
+        if(discovery!==state||!dialog.open)return;
+        if(!slide)throw new Error("No videos found");
+        if(slides.length===24){slides.shift();index--;state.offset++;}
+        slides.push(slide);
+        show(slides.length-1);
+        if(focused)dialog.querySelector("[data-rt-close]")?.focus();
+      }catch{
+        if(discovery===state&&dialog.open)status.textContent=t("discovery_error","Could not load another video. Try Next video again.");
+      }finally{
+        clearTimeout(timeout);
+        if(pageRequest===controller){pageRequest=null;pageLoading=false;dialog.removeAttribute("aria-busy");updateNavigation();}
+      }
+    }
     async function navigate(i){
       if(pageLoading||mini||(adding&&!watchBuy))return;
-      if(watchBuy&&slides.length)i=(i+slides.length)%slides.length;
+      if(!discovery&&watchBuy&&slides.length)i=(i+slides.length)%slides.length;
       if(i>=0&&i<slides.length){const focused=content.contains(document.activeElement)||dock?.contains(document.activeElement);show(i);if(focused)dialog.querySelector("[data-rt-close]")?.focus();return;}
+      if(discovery){if(i>=slides.length&&dialog.open)await advanceDiscovery();return;}
       const direction=i<0?"prev":"next",link=pageLink(direction);
       if(!link||!track||!dialog.open)return;
       const url=new URL(link.href,location.href);
@@ -437,8 +521,8 @@
       }catch{if(!controller.signal.aborted)status.textContent=t("page_error","Could not load more videos. Close the player and use the page links.");}
       finally{if(pageRequest===controller){pageRequest=null;pageLoading=false;dialog.removeAttribute("aria-busy");prev.disabled=index===0&&!pageLink("prev");next.disabled=index===slides.length-1&&!pageLink("next");}}
     }
-    function openPlayer(i, opener) {
-      if(!Number.isInteger(i)||i<0||i>=slides.length)return;
+    function openPlayer(i, opener, sharedSlide) {
+      if(!sharedSlide&&(!Number.isInteger(i)||i<0||i>=slides.length))return;
       if(activeDialog&&activeDialog!==dialog){activeDialog.close();document.documentElement.style.overflow=savedOverflow;activeDialog=null;}
       trigger=opener;
       if(!dialog.open){
@@ -447,6 +531,8 @@
         dialog.showModal();
         document.documentElement.style.overflow="hidden";
         activeDialog=dialog;
+        beginDiscovery(sharedSlide||slides[i]);
+        if(discovery)i=0;
       }else if(mini)toggleMini(false);
       show(i);
       if(immersive){
@@ -500,7 +586,7 @@
       else if(target.hasAttribute("data-rt-bag-toggle")){setShopping(true);if(bag){bag.open=!bag.open;syncShopping();if(bag.open)bag.querySelector("summary")?.focus();else bagToggle?.focus();}}
       else if (target.hasAttribute("data-rt-close")) dialog.close();
       else if(target.hasAttribute("data-rt-share")){
-        const url=new URL(currentPage),revision=viewRevision;url.searchParams.set("reeltap",slides[index].dataset.rtVideo);if(navigator.share)navigator.share({url:url.href}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(url.href).then(()=>{if(revision===viewRevision&&dialog.open)status.textContent=t("copied","Video link copied.");}).catch(()=>{if(revision===viewRevision&&dialog.open)status.textContent=t("copy_failed","Could not copy video link.");});
+        const url=new URL(currentPage),revision=viewRevision,clip=slides[index];url.searchParams.set("reeltap",clip.dataset.rtVideo);if(discovery&&clip.dataset.rtDiscoveryPage)url.searchParams.set(discovery.param,clip.dataset.rtDiscoveryPage);if(navigator.share)navigator.share({url:url.href}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(url.href).then(()=>{if(revision===viewRevision&&dialog.open)status.textContent=t("copied","Video link copied.");}).catch(()=>{if(revision===viewRevision&&dialog.open)status.textContent=t("copy_failed","Could not copy video link.");});
       }
       else if (target.hasAttribute("data-rt-prev")) navigate(index - 1);
       else if (target.hasAttribute("data-rt-next")) navigate(index + 1);
@@ -535,7 +621,7 @@
         }
       }
     });
-    dialog.addEventListener("close", () => { if(dialog.open)return;pageRequest?.abort(); clear();shopping=false;setMini(false); if (activeDialog === dialog) { document.documentElement.style.overflow = savedOverflow; activeDialog = null; } if (!activeDialog&&trigger?.isConnected) trigger.focus(); });
+    dialog.addEventListener("close", () => { if(dialog.open)return;pageRequest?.abort();pageRequest=null;pageLoading=false;dialog.removeAttribute("aria-busy"); clear();if(discovery){slides=discovery.origin;discovery=null;}shopping=false;setMini(false); if (activeDialog === dialog) { document.documentElement.style.overflow = savedOverflow; activeDialog = null; } if (!activeDialog&&trigger?.isConnected) trigger.focus(); });
     dialog.addEventListener("keydown", event => {
       if(mini&&event.key==="Escape"){event.preventDefault();dialog.close();return;}
       if (mini||event.target.closest("input,select,textarea,video,iframe,a,summary,[contenteditable=true],.rt-products,.rt-bag")) return;
@@ -545,6 +631,16 @@
     content.addEventListener("touchstart", event => { if ((!event.touches||event.touches.length===1)&&event.changedTouches?.length&&event.target.closest(".rt-media") && !event.target.closest("button,a,iframe")) touch = {x:event.changedTouches[0].clientX,y:event.changedTouches[0].clientY}; else touch = null; }, {passive:true});
     content.addEventListener("touchend", event => { if (!touch||!event.changedTouches.length) {touch=null;return;} const t = event.changedTouches[0], dy = t.clientY - touch.y, dx = t.clientX - touch.x; touch = null; if (Math.abs(dy)>75 && Math.abs(dy)>Math.abs(dx)*1.5) navigate(index + (dy<0?1:-1)); }, {passive:true});
     content.addEventListener("touchcancel", () => { touch = null; });
+    let wheelAt=0,wheelDelta=0,wheelHandled=false;
+    content.addEventListener("wheel",event=>{
+      if(!discovery||shopping||mini||event.ctrlKey||!event.target.closest(".rt-media")||event.target.closest("button,a,iframe")||Math.abs(event.deltaY)<=Math.abs(event.deltaX))return;
+      event.preventDefault();
+      if(event.timeStamp-wheelAt>180){wheelDelta=0;wheelHandled=false;}
+      wheelAt=event.timeStamp;
+      if(wheelHandled)return;
+      wheelDelta+=event.deltaMode===0?event.deltaY:Math.sign(event.deltaY)*60;
+      if(Math.abs(wheelDelta)>=60){wheelHandled=true;navigate(index+Math.sign(wheelDelta));}
+    },{passive:false});
     if(watchBuy)content.addEventListener("change",event=>{
       const button=event.target.closest("[data-rt-cart]")?.querySelector('button[type="submit"]');
       if(button)resetAddButton(button);
@@ -649,7 +745,16 @@
     refreshRecent();
     root.addEventListener("reeltap:pause-prefetch",releasePrefetch);
     root.addEventListener("reeltap:dispose", () => {pageRequest?.abort(); if(dialog.open){dialog.close();clear();if(activeDialog===dialog){document.documentElement.style.overflow=savedOverflow;activeDialog=null;}} });
-    if(!sharedOpened&&!window.Shopify?.designMode&&root.querySelector("[data-rt-open]")){const id=new URL(location.href).searchParams.get("reeltap");const card=[...root.querySelectorAll("[data-rt-open]")].find(c=>!c.hidden&&c.dataset.rtVideo===id);if(card){sharedOpened=true;card.click();}}
+    if(!sharedOpened&&!window.Shopify?.designMode&&root.querySelector("[data-rt-open]")){
+      const id=new URL(location.href).searchParams.get("reeltap");
+      const cards=[...root.querySelectorAll("[data-rt-open]")].filter(card=>!card.hidden);
+      const card=cards.find(item=>item.dataset.rtVideo===id);
+      if(card){sharedOpened=true;card.click();}
+      else if(id&&library&&cards.length){
+        const shared=[...library.content.querySelectorAll("template[data-rt-slide]")].find(clip=>clip.dataset.rtVideo===id);
+        if(shared){sharedOpened=true;shared.dataset.rtDiscoveryPage=library.dataset.rtPage;openPlayer(0,cards[0],shared);}
+      }
+    }
   }
   function init(scope = document) { scope.querySelectorAll("[data-reeltap]").forEach(setup); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => init(), {once:true}); else init();

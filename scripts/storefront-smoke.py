@@ -397,6 +397,66 @@ def test_watch_buy(browser, viewport):
 
 
 
+def test_continuous_discovery(browser, single):
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, reduced_motion='reduce', has_touch=True)
+    page.route('**/*', lambda route: route.abort())
+    markup = immersive_markup(False)
+    markup = markup.replace('data-rt-widget="block_1"', 'data-rt-widget="block_1" data-rt-section="test-section"')
+    if single:
+        markup = '\n'.join(line for line in markup.splitlines() if 'Watch social video</button>' not in line)
+    else:
+        markup = markup.replace('rt-dialog rt-immersive', 'rt-dialog rt-immersive rt-buy-player')
+
+    def batch(number, entries):
+        slides = ''.join(
+            f'<template data-rt-slide data-rt-video="{key}"><div class="rt-media"><video muted playsinline></video></div><div class="rt-products">{label}</div></template>'
+            for key, label in entries
+        )
+        return f'<template data-rt-discovery="block_1" data-rt-page="{number}" data-rt-pages="2" data-rt-page-param="page_test">{slides}</template>'
+
+    initial = batch(1, [(VIDEO, 'Duplicate start'), ('second', 'Second product')])
+    remote = batch(2, [('third', 'Third product'), ('fourth', 'Fourth product')])
+    page.set_content(markup.replace('</dialog>\n</div>', '</dialog>\n</div>' + initial))
+    page.add_style_tag(path=str(SOURCE.parent / 'reeltap.css'))
+    page.evaluate("""remote => {
+      Math.random = () => 0;
+      window.discoveryRequests = [];
+      window.fetch = async (url) => {
+        if (String(url).endsWith('cart.js')) return Response.json({item_count:0,items:[]});
+        const params = new URL(url).searchParams;
+        if (params.get('section_id') !== 'test-section' || params.get('page_test') !== '2') throw Error('Invalid discovery request');
+        discoveryRequests.push(url);
+        return new Response(remote);
+      };
+    }""", remote)
+    page.add_script_tag(path=str(SOURCE))
+    starter = page.get_by_role('button', name='Watch native video')
+    starter.click()
+    assert page.locator('dialog .rt-products').text_content().strip().startswith('First product')
+    assert page.evaluate('discoveryRequests.length') == 0
+    page.locator('dialog .rt-media').hover()
+    page.mouse.wheel(0, 110)
+    page.wait_for_function('document.querySelector("dialog .rt-products").textContent === "Second product"', timeout=5000)
+    viewed = ['Second product']
+    for count in (3, 4):
+        page.locator('dialog [data-rt-next]').click()
+        page.wait_for_function('(count) => document.querySelector("[data-rt-position]").textContent === String(count)', arg=count)
+        viewed.append(page.locator('dialog .rt-products').text_content())
+    assert set(viewed) == {'Second product', 'Third product', 'Fourth product'}
+    assert page.evaluate('discoveryRequests.length') == 1
+    page.locator('dialog [data-rt-prev]').click()
+    assert page.locator('dialog .rt-products').text_content() == viewed[-2]
+    page.locator('dialog [data-rt-next]').click()
+    page.locator('dialog [data-rt-next]').click()
+    page.wait_for_function('document.querySelector("[data-rt-position]").textContent === "5"')
+    assert page.locator('dialog .rt-products').text_content() != viewed[-1]
+    page.locator('dialog [data-rt-close]').click()
+    assert starter.evaluate('(button) => document.activeElement === button')
+    assert page.locator('[data-rt-open]').count() == (1 if single else 2)
+    page.close()
+    print('PASS continuous discovery: %s start, wheel, next, previous, unique library pass and restart' % ('single' if single else 'carousel'))
+
+
 if __name__ == '__main__':
     with sync_playwright() as p:
         options = {'headless': True, 'args': ['--no-sandbox']}
@@ -414,5 +474,7 @@ if __name__ == '__main__':
             test_multi_widget(browser)
             test_watch_buy(browser, {'width': 1710, 'height': 896})
             test_watch_buy(browser, {'width': 390, 'height': 844})
+            test_continuous_discovery(browser, single=True)
+            test_continuous_discovery(browser, single=False)
         finally:
             browser.close()

@@ -55,7 +55,7 @@
 {% if app.metafields.reeltap.tracking_enabled.value == true %}{% assign rt_tracking = true %}{% endif %}
 {% assign language = request.locale.iso_code | split: '-' | first %}
 {% assign rtl_languages = 'ar,fa,he,ur' | split: ',' %}
-{% capture rt_strings %}{"play":{{ "reeltap.play" | t | json }},"pause":{{ "reeltap.pause" | t | json }},"mute":{{ "reeltap.mute" | t | json }},"unmute":{{ "reeltap.unmute" | t | json }},"choose_reel_options":{{ "reeltap.choose_reel_options" | t | json }},"load_video":{{ "reeltap.load_video" | t | json }},"option":{{ "reeltap.option" | t | json }},"sold_out":{{ "reeltap.sold_out" | t | json }},"and_up":{{ "reeltap.and_up" | t | json }},"shop_video":{{ "reeltap.shop_video" | t | json }},"details":{{ "reeltap.details" | t | json }},"bag":{{ "reeltap.bag" | t | json }},"no_products":{{ "reeltap.no_products" | t | json }},"recent_empty":{{ "reeltap.recent_empty" | t | json }},"decrease":{{ "reeltap.decrease" | t | json }},"increase":{{ "reeltap.increase" | t | json }},"pause_previews":{{ "reeltap.pause_previews" | t | json }},"resume_previews":{{ "reeltap.resume_previews" | t | json }},"loading_page":{{ "reeltap.loading_page" | t | json }},"page_error":{{ "reeltap.page_error" | t | json }},"minimize":{{ "reeltap.minimize" | t | json }},"restore":{{ "reeltap.restore" | t | json }},"shop_now":{{ "reeltap.shop_now" | t | json }},"watch_shop":{{ "reeltap.watch_shop" | t | json }},"cart_updated":{{ "reeltap.cart_updated" | t | json }},"cart_error":{{ "reeltap.cart_error" | t | json }},"cart_unavailable":{{ "reeltap.cart_unavailable" | t | json }},"empty_bag":{{ "reeltap.empty_bag" | t | json }},"remove":{{ "reeltap.remove" | t | json }},"adding":{{ "reeltap.adding" | t | json }},"added":{{ "reeltap.added" | t | json }},"add_failed":{{ "reeltap.add_failed" | t | json }},"item_adding":{{ "reeltap.item_adding" | t | json }},"item_added":{{ "reeltap.item_added" | t | json }},"retry_add":{{ "reeltap.retry_add" | t | json }},"select_product":{{ "reeltap.select_product" | t | json }},"copied":{{ "reeltap.copied" | t | json }},"copy_failed":{{ "reeltap.copy_failed" | t | json }},"captions":{{ "reeltap.captions" | t | json }},"shop_product":{{ "reeltap.shop_product" | t | json }},"playback_error":{{ "reeltap.playback_error" | t | json }},"social_error":{{ "reeltap.social_error" | t | json }}}{% endcapture %}
+{% capture rt_strings %}{"play":{{ "reeltap.play" | t | json }},"pause":{{ "reeltap.pause" | t | json }},"mute":{{ "reeltap.mute" | t | json }},"unmute":{{ "reeltap.unmute" | t | json }},"choose_reel_options":{{ "reeltap.choose_reel_options" | t | json }},"load_video":{{ "reeltap.load_video" | t | json }},"option":{{ "reeltap.option" | t | json }},"sold_out":{{ "reeltap.sold_out" | t | json }},"and_up":{{ "reeltap.and_up" | t | json }},"shop_video":{{ "reeltap.shop_video" | t | json }},"details":{{ "reeltap.details" | t | json }},"bag":{{ "reeltap.bag" | t | json }},"no_products":{{ "reeltap.no_products" | t | json }},"recent_empty":{{ "reeltap.recent_empty" | t | json }},"decrease":{{ "reeltap.decrease" | t | json }},"increase":{{ "reeltap.increase" | t | json }},"pause_previews":{{ "reeltap.pause_previews" | t | json }},"resume_previews":{{ "reeltap.resume_previews" | t | json }},"loading_page":{{ "reeltap.loading_page" | t | json }},"discovery_error":{{ "reeltap.discovery_error" | t | json }},"page_error":{{ "reeltap.page_error" | t | json }},"minimize":{{ "reeltap.minimize" | t | json }},"restore":{{ "reeltap.restore" | t | json }},"shop_now":{{ "reeltap.shop_now" | t | json }},"watch_shop":{{ "reeltap.watch_shop" | t | json }},"cart_updated":{{ "reeltap.cart_updated" | t | json }},"cart_error":{{ "reeltap.cart_error" | t | json }},"cart_unavailable":{{ "reeltap.cart_unavailable" | t | json }},"empty_bag":{{ "reeltap.empty_bag" | t | json }},"remove":{{ "reeltap.remove" | t | json }},"adding":{{ "reeltap.adding" | t | json }},"added":{{ "reeltap.added" | t | json }},"add_failed":{{ "reeltap.add_failed" | t | json }},"item_adding":{{ "reeltap.item_adding" | t | json }},"item_added":{{ "reeltap.item_added" | t | json }},"retry_add":{{ "reeltap.retry_add" | t | json }},"select_product":{{ "reeltap.select_product" | t | json }},"copied":{{ "reeltap.copied" | t | json }},"copy_failed":{{ "reeltap.copy_failed" | t | json }},"captions":{{ "reeltap.captions" | t | json }},"shop_product":{{ "reeltap.shop_product" | t | json }},"playback_error":{{ "reeltap.playback_error" | t | json }},"social_error":{{ "reeltap.social_error" | t | json }}}{% endcapture %}
 {% if rt_heading == 'Watch & Shop' %}{% assign rt_heading = 'reeltap.watch_shop' | t %}{% endif %}
 {% if rt_layout == 'feed' and curated_handle == blank and rt_indexed == false %}
   {% paginate shop.metaobjects["$app:reeltap_video"].values by rt_limit %}
@@ -64,6 +64,19 @@
   {% endpaginate %}
 {% else %}
   {% render 'reeltap-widget', entries: entries, block: block, section: section, preset: preset, rt_layout: rt_layout, rt_heading: rt_heading, rt_mobile: rt_mobile, rt_desktop: rt_desktop, rt_radius: rt_radius, rt_limit: rt_limit, rt_autoplay: rt_autoplay, rt_titles: rt_titles, rt_previews: rt_previews, rt_cta: rt_cta, rt_next: rt_next, curated_handle: curated_handle, playlist: playlist, rtl_languages: rtl_languages, language: language, rt_strings: rt_strings, rt_tracking: rt_tracking, rt_product_only: rt_product_only, product: product %}
+{% endif %}
+{% if block.settings.continuous_discovery and section.id != blank %}
+  {% assign discovery_controls = true %}
+  {% if block.settings.watch_buy and rt_layout == 'carousel' %}{% assign discovery_controls = false %}{% endif %}
+  {% paginate shop.metaobjects["$app:reeltap_video"].values by 8 %}
+    {% if paginate.items > 1 %}
+      <template data-rt-discovery="{{ block.id | escape }}" data-rt-page="{{ paginate.current_page }}" data-rt-pages="{{ paginate.pages }}" data-rt-page-param="{{ paginate.page_param | escape }}">
+        {% for entry in shop.metaobjects["$app:reeltap_video"].values limit: 8 %}
+          {% render 'reeltap-slide', entry: entry, native_controls: discovery_controls, shop_look: block.settings.shop_look %}
+        {% endfor %}
+      </template>
+    {% endif %}
+  {% endpaginate %}
 {% endif %}
 {% schema %}
 {
@@ -83,6 +96,13 @@
       "id": "browse_videos_url",
       "label": "Browse all videos link",
       "info": "Link this shelf to a page with the Watch & Shop page layout."
+    },
+    {
+      "type": "checkbox",
+      "id": "continuous_discovery",
+      "label": "Continue with shuffled videos",
+      "info": "Shoppers can swipe from the video they chose into the published library.",
+      "default": true
     },
     {
       "type": "text",

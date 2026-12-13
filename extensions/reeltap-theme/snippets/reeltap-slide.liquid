@@ -1,0 +1,51 @@
+{% assign media = entry.video_file.value %}
+<template data-rt-slide data-rt-video="{{ entry.system.handle | escape }}">
+  <div class="rt-media" data-rt-timing="{{ entry.timing.value | json | escape }}" data-rt-captions="{{ entry.captions.value | json | escape }}">
+    {% if entry.platform.value == 'shopify' and media != blank %}
+      {{ media | video_tag: controls: native_controls, autoplay: false, muted: true, loop: false, playsinline: true, preload: 'none', image_size: '720x' }}
+    {% elsif entry.platform.value == 'instagram' or entry.platform.value == 'tiktok' %}
+      <div class="rt-social" data-rt-platform="{{ entry.platform.value | escape }}" data-rt-id="{{ entry.external_id.value | escape }}">
+        <p>{{ 'reeltap.provider_notice' | t | escape }}</p>
+        <button type="button" data-rt-load>{{ 'reeltap.load_video' | t | escape }}</button>
+        <a href="{{ entry.permalink.value | escape }}" target="_blank" rel="noopener noreferrer">{{ 'reeltap.original' | t | escape }}</a>
+      </div>
+    {% else %}
+      <p>{{ 'reeltap.unavailable' | t | escape }}</p>
+    {% endif %}
+  </div>
+  <div class="rt-products">
+    {% if entry.products.value.size != 1 %}<h3>{{ entry.title.value | escape }}</h3>{% endif %}
+    {% for tagged in entry.products.value limit: 10 %}
+      {% if tagged == blank %}{% continue %}{% endif %}
+      <div class="rt-product" data-rt-title="{{ tagged.title | escape }}" data-rt-price="{{ tagged.price | money | escape }}" data-rt-default="{{ tagged.has_only_default_variant }}" data-rt-available="{{ tagged.available }}" data-rt-price-varies="{{ tagged.price_varies }}" data-rt-product="gid://shopify/Product/{{ tagged.id }}">
+        <a href="{{ tagged.url }}" data-rt-product-link>
+          {% if tagged.featured_image %}
+            {{ tagged.featured_image | image_url: width: 320 | image_tag: loading: 'lazy', alt: '' }}
+          {% endif %}
+          <span><span class="rt-product-brand">{{ tagged.vendor | escape }}</span>{{ tagged.title | escape }}<small data-rt-product-price>{{ tagged.price | money }}{% if tagged.price_varies %} {{ 'reeltap.and_up' | t | escape }}{% endif %}</small></span>
+        </a>
+        <details class="rt-quick"><summary>{{ 'reeltap.product_details' | t | escape }}</summary><p>{{ tagged.description | strip_html | truncate: 300 | escape }}</p><a href="{{ tagged.url }}" data-rt-product-link>{{ 'reeltap.view_product' | t | escape }}</a></details>
+        {% if tagged.variants.size >= 250 or tagged.requires_selling_plan %}
+          <a href="{{ tagged.url }}" data-rt-product-link>{{ 'reeltap.choose_options' | t | escape }}</a>
+        {% else %}
+        <form data-rt-cart data-rt-options>
+          {% if shop_look and tagged.available and entry.products.value.size > 1 %}<label class="rt-include"><input type="checkbox" data-rt-include checked> {{ 'reeltap.include' | t | escape }}</label>{% endif %}
+          <label{% if tagged.has_only_default_variant %} hidden{% endif %}>{{ 'reeltap.option' | t | escape }}
+            <select name="id" required>
+              {% for variant in tagged.variants %}
+                <option data-rt-variant-title="{{ variant.title | escape }}" data-rt-variant-price="{{ variant.price | money | escape }}" value="{{ variant.id }}" {% unless variant.available %}disabled{% endunless %} {% if variant.id == tagged.selected_or_first_available_variant.id %}selected{% endif %}>{{ variant.title | escape }} — {{ variant.price | money }}{% unless variant.available %} ({{ 'reeltap.sold_out' | t | escape }}){% endunless %}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <button type="submit" {% unless tagged.available %}disabled{% endunless %}>{% if tagged.available %}{{ 'reeltap.add' | t | escape }}{% else %}{{ 'reeltap.sold_out' | t | escape }}{% endif %}</button>
+        </form>
+        {% endif %}
+      </div>
+    {% else %}
+      <p>{{ 'reeltap.no_products' | t | escape }}</p>
+    {% endfor %}
+    {% if shop_look and entry.products.value.size > 1 %}<button type="button" class="rt-shop-look" data-rt-shop-look>{{ 'reeltap.add_selected' | t | escape }}</button>{% endif %}
+    {% if entry.transcript.value != blank %}<details class="rt-transcript"><summary>{{ 'reeltap.transcript' | t | escape }}</summary><p>{{ entry.transcript.value | escape | newline_to_br }}</p></details>{% endif %}
+    <a href="{{ routes.cart_url }}" class="rt-cart-link">{{ 'reeltap.view_cart' | t | escape }}</a>
+  </div>
+</template>

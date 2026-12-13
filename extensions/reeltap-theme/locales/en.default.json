@@ -57,6 +57,7 @@
     "previous_page": "Previous page",
     "next_page": "Next page",
     "loading_page": "Loading more videos…",
+    "discovery_error": "Could not load another video. Try Next video again.",
     "page_error": "Could not load more videos. Close the player and use the page links.",
     "pause_previews": "Pause previews",
     "resume_previews": "Resume previews",
