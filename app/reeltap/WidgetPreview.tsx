@@ -11,7 +11,7 @@ type Data={
  preview?:{url:string;cover:string};products?:Product[];currency?:string;storefront?:string;
 };
 type Props={video:string;title:string;device:string;settings:ReturnType<typeof normalizeWidget>;theme:StoreTheme|null;onTheme:(theme:StoreTheme)=>void;children:ReactNode};
-type ThemeRequest={id:string;origin:string;popup:Window;timeout:number};
+type ThemeRequest={id:string;origin:string;popup:Window;timeout:number;fallback:number|undefined};
 
 export default function WidgetPreview({video,title,device,settings,theme,onTheme,children}:Props){
  const f=useFetcher<Data>(),dialog=useRef<HTMLDialogElement>(null),media=useRef<HTMLVideoElement>(null),track=useRef<HTMLTrackElement>(null);
@@ -30,6 +30,7 @@ export default function WidgetPreview({video,title,device,settings,theme,onTheme
    if(!current)return;
    pending.current=null;
    window.clearTimeout(current.timeout);
+   window.clearTimeout(current.fallback);
    current.popup.close();
  }
  useEffect(()=>{
@@ -69,7 +70,10 @@ export default function WidgetPreview({video,title,device,settings,theme,onTheme
    cancelThemeRequest();
    const url=new URL(productPage?.origin===storefront.origin?productPage.href:storefront.href);
    const id=crypto.randomUUID();
-   url.hash=new URLSearchParams({"reeltap-theme":id,"reeltap-origin":window.location.origin}).toString();
+   const hash=new URLSearchParams({"reeltap-theme":id,"reeltap-origin":window.location.origin}).toString();
+   url.hash=hash;
+   const home=new URL("/",storefront.origin);
+   home.hash=hash;
    const popup=window.open(url.href,"reeltap-live-theme","popup,width=520,height=820");
    if(!popup){setThemeStatus("Allow pop-ups to match the live store theme.");return;}
    setThemeStatus("Matching the live store theme…");
@@ -78,7 +82,10 @@ export default function WidgetPreview({video,title,device,settings,theme,onTheme
      cancelThemeRequest();
      setThemeStatus("Theme unavailable. Make sure this product page or the homepage displays a ReelTap block.");
    },15000);
-   pending.current={id,origin:url.origin,popup,timeout};
+   const fallback=url.href!==home.href?window.setTimeout(()=>{
+     if(pending.current?.id===id&&!popup.closed)popup.location.href=home.href;
+   },5000):undefined;
+   pending.current={id,origin:url.origin,popup,timeout,fallback};
  }
  function togglePlayback(){
    const clip=media.current;
