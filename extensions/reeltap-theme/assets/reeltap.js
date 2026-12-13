@@ -315,7 +315,7 @@
         button.hidden=slides.length<2||!poster;
         if(button.hidden)continue;
         button.querySelector("img").src=poster;
-        button.setAttribute("aria-label",card.getAttribute("aria-label"));
+        button.setAttribute("aria-label",card?.getAttribute("aria-label")||slide?.dataset.rtLabel||(adjacent<index?prev:next).getAttribute("aria-label")||t("play","Play video"));
       }
     }
     function connectPlayback(video) {

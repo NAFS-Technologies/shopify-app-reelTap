@@ -1,5 +1,5 @@
 {% assign media = entry.video_file.value %}
-<template data-rt-slide data-rt-video="{{ entry.system.handle | escape }}">
+<template data-rt-slide data-rt-video="{{ entry.system.handle | escape }}" data-rt-label="{{ 'reeltap.watch' | t | escape }} {{ entry.title.value | escape }}">
   <div class="rt-media" data-rt-timing="{{ entry.timing.value | json | escape }}" data-rt-captions="{{ entry.captions.value | json | escape }}">
     {% if entry.platform.value == 'shopify' and media != blank %}
       {{ media | video_tag: controls: native_controls, autoplay: false, muted: true, loop: false, playsinline: true, preload: 'none', image_size: '720x' }}

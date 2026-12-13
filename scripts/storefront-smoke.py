@@ -406,10 +406,11 @@ def test_continuous_discovery(browser, single):
         markup = '\n'.join(line for line in markup.splitlines() if 'Watch social video</button>' not in line)
     else:
         markup = markup.replace('rt-dialog rt-immersive', 'rt-dialog rt-immersive rt-buy-player')
+        markup = markup.replace('</dialog>', '<button data-rt-neighbor="-1" hidden><img alt=""></button></dialog>')
 
     def batch(number, entries):
         slides = ''.join(
-            f'<template data-rt-slide data-rt-video="{key}"><div class="rt-media"><video muted playsinline></video></div><div class="rt-products">{label}</div></template>'
+            f'<template data-rt-slide data-rt-video="{key}" data-rt-label="Watch {label}"><div class="rt-media"><video muted playsinline poster="/cover.png"></video></div><div class="rt-products">{label}</div></template>'
             for key, label in entries
         )
         return f'<template data-rt-discovery="block_1" data-rt-page="{number}" data-rt-pages="2" data-rt-page-param="page_test">{slides}</template>'
@@ -442,6 +443,9 @@ def test_continuous_discovery(browser, single):
         page.locator('dialog [data-rt-next]').click()
         page.wait_for_function('(count) => document.querySelector("[data-rt-position]").textContent === String(count)', arg=count)
         viewed.append(page.locator('dialog .rt-products').text_content())
+    assert page.locator('dialog [data-rt-status]').inner_text() == ''
+    if not single:
+        assert page.locator('[data-rt-neighbor="-1"]').get_attribute('aria-label') == 'Watch '+viewed[-2]
     assert set(viewed) == {'Second product', 'Third product', 'Fourth product'}
     assert page.evaluate('discoveryRequests.length') == 1
     page.locator('dialog [data-rt-prev]').click()
