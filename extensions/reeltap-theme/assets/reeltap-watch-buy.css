@@ -96,7 +96,7 @@
   white-space: nowrap;
 }
 .rt-widget.rt-watch-buy button[data-rt-cart-state][aria-disabled="true"] { cursor: default; }
-.rt-widget.rt-watch-buy :is(.rt-buy-tile,.rt-dialog.rt-buy-player) button[data-rt-cart-state="pending"] { background: #272420; }
+.rt-widget.rt-watch-buy :is(.rt-buy-tile,.rt-dialog.rt-buy-player) button[data-rt-cart-state="pending"] { background: var(--rt-accent); color: var(--rt-accent-text); }
 .rt-widget.rt-watch-buy button[data-rt-cart-state="added"]::before {
   content: "";
   display: inline-block;
@@ -156,24 +156,24 @@
   z-index: 3;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   min-width: 0;
   min-height: 0;
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 5px;
-  background: #29292955;
-  color: #fff;
+  border-radius: var(--rt-button-radius);
+  background: var(--rt-accent);
+  color: var(--rt-accent-text);
   cursor: pointer;
 }
-.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar button:hover, .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-buy-overlay-close:hover { background: #292929aa; }
+.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar button:hover, .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-buy-overlay-close:hover { filter: brightness(.9); }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar [data-rt-position] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar [data-rt-close] { top: calc(var(--rt-stage-top) + 20px); left: calc(var(--rt-stage-left) + 8px); font-size: 26px; }
-.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar [data-rt-share] { top: calc(var(--rt-stage-top) + 20px); left: calc(var(--rt-stage-left) + 48px); }
-.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar [data-rt-sound-toggle] { top: calc(var(--rt-stage-top) + 20px); left: calc(var(--rt-stage-left) + var(--rt-stage-w) - 80px); }
-.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar [data-rt-play-toggle] { top: calc(var(--rt-stage-top) + 20px); left: calc(var(--rt-stage-left) + var(--rt-stage-w) - 40px); }
+.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar [data-rt-share] { top: calc(var(--rt-stage-top) + 20px); left: calc(var(--rt-stage-left) + 56px); }
+.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar [data-rt-sound-toggle] { top: calc(var(--rt-stage-top) + 20px); left: calc(var(--rt-stage-left) + var(--rt-stage-w) - 100px); }
+.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar [data-rt-play-toggle] { top: calc(var(--rt-stage-top) + 20px); left: calc(var(--rt-stage-left) + var(--rt-stage-w) - 52px); }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar :is([data-rt-prev],[data-rt-next]) {
   top: 50%;
   transform: translateY(-50%);
@@ -247,9 +247,9 @@
   margin: 0;
   padding: 6px;
   gap: 3px 8px;
-  border-radius: 5px;
-  background: #ffffffcc;
-  color: #111;
+  border-radius: var(--rt-panel-radius);
+  background: var(--rt-panel-surface);
+  color: var(--rt-panel-ink);
   animation: none;
 }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-featured-dock:has(img) { grid-template-columns: 44px minmax(0, 1fr); }
@@ -261,10 +261,13 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  font: 700 13px/1.2 Arial, sans-serif;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
   text-transform: uppercase;
 }
-.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-featured-info a { color: #111; text-decoration: none; }
+.rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-featured-info a { color: var(--rt-panel-ink); text-decoration: none; }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-featured-info a:hover { text-decoration: underline; }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-dock-actions { align-items: center; flex-wrap: nowrap; gap: 10px; min-width: 0; }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-dock-actions button {
@@ -274,10 +277,11 @@
   height: 24px;
   padding: 3px 6px;
   border: 0;
-  border-radius: 6px;
-  background: #050505;
-  color: #fff;
-  font: 400 13px/1.2 Arial, sans-serif;
+  border-radius: var(--rt-button-radius);
+  background: var(--rt-accent);
+  color: var(--rt-accent-text);
+  font-family: inherit;
+  font-size: 13px;
   text-transform: capitalize;
 }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-dock-actions .rt-player-bag-button { flex: 0 0 42px; display: grid; place-items: center; }
@@ -298,8 +302,8 @@
   max-height: 49%;
   padding: 12px;
   overflow: auto;
-  border-radius: 10px 10px 0 0;
-  background: #fff;
+  border-radius: var(--rt-panel-radius) var(--rt-panel-radius) 0 0;
+  background: var(--rt-panel-surface);
 }
 .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player :is(.rt-bag,.rt-shop-back,.rt-status) {
   position: absolute;
@@ -347,9 +351,9 @@
   .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar :is([data-rt-prev],[data-rt-next]) {
     top: 58%;
     inset-inline: auto 16px;
-    width: 40px;
-    height: 40px;
-    border-radius: 5px;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--rt-button-radius);
   }
   .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar [data-rt-next] { top: calc(58% + 52px); }
   .rt-widget.rt-watch-buy .rt-dialog.rt-buy-player .rt-toolbar :is([data-rt-prev],[data-rt-next]) svg { width: 22px; height: 22px; }
@@ -374,6 +378,6 @@
     bottom: var(--rt-buy-sheet-height);
     min-height: 44px;
     padding: 8px 16px;
-    border-radius: 12px 12px 0 0;
+    border-radius: var(--rt-panel-radius) var(--rt-panel-radius) 0 0;
   }
 }

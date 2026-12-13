@@ -37,11 +37,76 @@
     } catch { /* Ignore invalid optional previews. */ }
     return "";
   }
+  function storefrontTheme(root) {
+    const style=getComputedStyle(root), heading=getComputedStyle(root.querySelector("h2")||root);
+    function color(keys,fallback) {
+      for(const key of keys){
+        const value=style.getPropertyValue(key).trim();
+        if(/^#[0-9a-f]{6}$/i.test(value))return value.toLowerCase();
+        const channels=value.match(/^(?:rgb\()?\s*(\d{1,3})[ ,]+(\d{1,3})[ ,]+(\d{1,3})\s*\)?$/)?.slice(1).map(Number);
+        if(channels?.every(value=>value<=255))return "#"+channels.map(value=>value.toString(16).padStart(2,"0")).join("");
+      }
+      return fallback;
+    }
+    const radius=keys=>keys.map(key=>style.getPropertyValue(key).trim()).find(value=>/^\d{1,3}(?:\.\d{1,3})?(?:px|rem)$/.test(value))||"6px";
+    const luminance=hex=>hex.slice(1).match(/../g).map(value=>parseInt(value,16)/255)
+      .reduce((sum,value,index)=>sum+[.2126,.7152,.0722][index]*(value<=.04045?value/12.92:((value+.055)/1.055)**2.4),0);
+    function readable(ink,surface){
+      const a=luminance(ink)+.05,b=luminance(surface)+.05;
+      return Math.max(a,b)/Math.min(a,b)>=4.5?ink:b/.05>=4.5?"#000000":"#ffffff";
+    }
+    const surface=color(["--color-background"],"#ffffff");
+    const action=color(["--color-primary-button-background","--color-button"],"#171717");
+    return {
+      surface,
+      ink:readable(color(["--color-foreground"],"#171717"),surface),
+      action,
+      actionInk:readable(color(["--color-primary-button-text","--color-button-text"],"#ffffff"),action),
+      actionRadius:radius(["--style-border-radius-buttons-primary","--buttons-radius"]),
+      panelRadius:radius(["--style-border-radius-popover","--popup-corner-radius"]),
+      bodyFont:style.fontFamily,
+      headingFont:heading.fontFamily,
+    };
+  }
+  const themeProperty={surface:"surface",ink:"ink",action:"action",actionInk:"action-ink",actionRadius:"action-radius",panelRadius:"panel-radius",bodyFont:"body-font",headingFont:"heading-font"};
+  function applyStorefrontTheme(root) {
+    const theme=storefrontTheme(root);
+    for(const [key,property] of Object.entries(themeProperty))root.style.setProperty("--rt-theme-"+property,theme[key]);
+    return theme;
+  }
+  function previewFont(family) {
+    const name=family.split(",")[0].trim().replace(/^['"]|['"]$/g,"").toLowerCase();
+    for(const sheet of document.styleSheets){
+      try{
+        for(const rule of sheet.cssRules){
+          if(rule.type!==CSSRule.FONT_FACE_RULE||rule.style.getPropertyValue("font-family").replace(/^['"]|['"]$/g,"").toLowerCase()!==name)continue;
+          const src=rule.style.getPropertyValue("src").match(/url\(["']?([^"')]+\.woff2?(?:\?[^"')]+)?)["']?\)/i)?.[1];
+          if(!src)continue;
+          const url=new URL(src,sheet.href||location.href);
+          if(url.protocol==="https:")return url.href;
+        }
+      }catch{/* Stylesheets on another origin may hide their font rules. */}
+    }
+    return "";
+  }
+  function sendThemePreview(theme) {
+    if(!window.opener||!location.hash.startsWith("#reeltap-theme="))return;
+    const params=new URLSearchParams(location.hash.slice(1)),id=params.get("reeltap-theme"),origin=params.get("reeltap-origin");
+    if(!id||! /^[a-f0-9-]{36}$/i.test(id)||!origin)return;
+    try{
+      const target=new URL(origin);
+      if(target.protocol!=="https:"||target.origin!==origin)return;
+      const fonts={body:previewFont(theme.bodyFont),heading:previewFont(theme.headingFont)};
+      window.opener.postMessage({type:"reeltap:theme-preview",id,theme,fonts},origin);
+      window.opener=null;
+    }catch{/* The merchant can still inspect the theme in this tab. */}
+  }
   function setup(root) {
     if (root.dataset.rtReady) return;
     const dialog = root.querySelector("dialog");
     if (!dialog) return;
     root.dataset.rtReady = "true";
+    sendThemePreview(applyStorefrontTheme(root));
     let slides = [...root.querySelectorAll("template[data-rt-slide]")];
     const originalSlides=[...slides],originalCards=[...root.querySelectorAll("[data-rt-open]")];
     const recent=root.dataset.rtLayout==="recent";

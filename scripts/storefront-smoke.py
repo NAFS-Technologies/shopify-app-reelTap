@@ -293,7 +293,8 @@ def test_watch_buy(browser, viewport):
       <button data-rt-neighbor="1" class="rt-buy-neighbor rt-buy-neighbor-next"><img alt=""></button>
     ''')
     page.set_content(markup)
-    page.add_style_tag(content='body {margin:0}')
+    primary = '--color-button: 122, 49, 85' if viewport['width'] < 750 else '--color-primary-button-background: #7a3155'
+    page.add_style_tag(content=f'body {{margin:0; --color-background: rgb(246, 238, 229); --color-foreground: #302129; {primary}; --style-border-radius-buttons-primary: 18px}}')
     for file in ('reeltap.css', 'reeltap-watch-buy.css'):
         page.add_style_tag(path=str(SOURCE.parent / file))
     page.evaluate("""() => {
@@ -325,6 +326,8 @@ def test_watch_buy(browser, viewport):
     dialog = page.locator('dialog')
     assert dialog.evaluate('(d)=>d.open')
     assert page.locator('dialog .rt-featured-dock').is_visible()
+    appearance = page.locator('[data-rt-close]').evaluate('button => ({background: getComputedStyle(button).backgroundColor, radius: getComputedStyle(button).borderRadius})')
+    assert appearance == {'background': 'rgb(122, 49, 85)', 'radius': '18px'}
     assert page.locator('dialog .rt-products').is_hidden()
     assert round(dialog.bounding_box()['height']) == viewport['height']
     media = page.locator('dialog video').bounding_box()
@@ -368,6 +371,7 @@ def test_watch_buy(browser, viewport):
     assert not dialog.evaluate('(d)=>d.open')
     page.locator('[data-rt-card-options]').click()
     assert page.locator('dialog .rt-products').is_visible()
+    assert page.locator('dialog .rt-products').evaluate('panel => getComputedStyle(panel).backgroundColor') == 'rgb(246, 238, 229)'
     if viewport['width'] < 750:
         products = page.locator('dialog .rt-products').bounding_box()
         back = page.locator('[data-rt-shop-back]').bounding_box()
