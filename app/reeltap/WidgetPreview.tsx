@@ -1,7 +1,7 @@
 import {useFetcher} from "react-router";
 import type {CSSProperties,ReactNode} from "react";
 import {useEffect,useRef,useState} from "react";
-import {parseStoreTheme,previewFontFaces,storefrontUrl,themePreviewStyle,type StoreTheme} from "./theme-preview";
+import {parseStoreTheme,storefrontUrl,themePreviewStyle,type StoreTheme} from "./theme-preview";
 import {contrast,normalizeWidget} from "./widget.mjs";
 
 type Variant={id:string;title:string;price:string;availableForSale:boolean};
@@ -110,7 +110,6 @@ export default function WidgetPreview({video,title,device,settings,theme,onTheme
            <span className="rt-muted" role="status">{themeStatus||(theme?"Live theme matched.":"Using ReelTap default styles.")}</span>
          </div>
          <div className="rt-theme-demo" style={style}>
-           {theme&&<style>{previewFontFaces(theme)}</style>}
            <div className="rt-theme-demo-media">
              {data.preview?.url?
                <>

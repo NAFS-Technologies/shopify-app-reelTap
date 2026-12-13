@@ -4,7 +4,7 @@ import {createPortal} from "react-dom";
 import storefrontCSS from "../../extensions/reeltap-theme/assets/reeltap.css?raw";
 import {safeCover} from "./library.mjs";
 import {contrast,normalizeWidget} from "./widget.mjs";
-import {previewFontFaces,themePreviewStyle,type StoreTheme} from "./theme-preview";
+import {themePreviewStyle,type StoreTheme} from "./theme-preview";
 
 type Video={id:string;handle:string;title:string;cover:string};
 type Settings=ReturnType<typeof normalizeWidget>;
@@ -27,7 +27,6 @@ export default function StorefrontCanvas({settings:s,device,videos,theme=null}:{
  <div className="rt-storefront-frame" style={{width:canvasWidth*scale,height:canvasHeight*scale}}>
  <iframe ref={frame} title={device==="mobile"?"Mobile widget appearance":"Desktop widget appearance"} sandbox="allow-same-origin" srcDoc={frameDocument} onLoad={()=>setRoot(frame.current?.contentDocument?.getElementById("preview-root")||null)} style={{width:canvasWidth,height:canvasHeight,transform:"scale("+scale+")"}}/>
  {root&&createPortal(<div className={"rt-widget rt-"+s.layout} style={style}>
- {theme&&<style>{previewFontFaces(theme)}</style>}
  <div className="rt-heading-row"><h2 style={{fontFamily:"var(--rt-theme-heading-font,inherit)"}}>{s.heading}</h2></div>
  {/* Keyboard access to this overflow scroller is required even though its cards are read-only. */}
  {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}

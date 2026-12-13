@@ -40,10 +40,10 @@ export function themePreviewStyle(theme:StoreTheme|null):CSSProperties|undefined
   } as CSSProperties;
 }
 
-export function previewFontFaces(theme:StoreTheme|null){
-  if(!theme)return "";
-  return [["ReelTapPreviewBody",theme.bodyFile],["ReelTapPreviewHeading",theme.headingFile]]
+export function registerPreviewFonts(theme:StoreTheme){
+  const fonts=[["ReelTapPreviewBody",theme.bodyFile],["ReelTapPreviewHeading",theme.headingFile]]
     .filter(([,url])=>url)
-    .map(([family,url])=>"@font-face{font-family:"+family+";src:url("+JSON.stringify(url)+");font-weight:100 900;font-display:swap}")
-    .join("");
+    .map(([family,url])=>new FontFace(family,"url("+JSON.stringify(url)+")",{weight:"100 900",display:"swap"}));
+  for(const font of fonts)document.fonts.add(font);
+  return()=>{for(const font of fonts)document.fonts.delete(font);};
 }

@@ -3,7 +3,7 @@ import {randomUUID} from "node:crypto";
 import {presetHandle,widgetDraftSignature,previewSelection} from "../reeltap/ux.mjs";
 import WidgetPreview from "../reeltap/WidgetPreview";
 import StorefrontCanvas from "../reeltap/StorefrontCanvas";
-import type {StoreTheme} from "../reeltap/theme-preview";
+import {registerPreviewFonts,type StoreTheme} from "../reeltap/theme-preview";
 import {createElement,useEffect,useRef,useState} from "react";
 import type {LoaderFunctionArgs,ActionFunctionArgs} from "react-router";
 import {useFetcher,useLoaderData,useBlocker} from "react-router";
@@ -52,6 +52,7 @@ function Builder({preset,videos,playlists,suffix,links,onClose}:BuilderProps){
  const selection=previewSelection(s.playlist,videos,contentFetcher.data);
  const preview=selection.videos as {id:string;handle:string;title:string;cover:string}[];
  const [previewHandle,setPreviewHandle]=useState(""),[storeTheme,setStoreTheme]=useState<StoreTheme|null>(null);
+ useEffect(()=>{if(storeTheme)return registerPreviewFonts(storeTheme);},[storeTheme]);
  const selectedVideo=preview.find(v=>v.handle===previewHandle)||preview[0];
  const busy=f.state!=="idle",blocker=useBlocker(dirty||busy);
  useEffect(()=>{void(dirty?shopify.saveBar.show("reeltap-widget-save"):shopify.saveBar.hide("reeltap-widget-save")).catch(()=>{});},[dirty,shopify]);
