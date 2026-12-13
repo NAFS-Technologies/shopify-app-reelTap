@@ -337,6 +337,12 @@ def test_watch_buy(browser, viewport):
     page.locator('[data-rt-bag-toggle]').click()
     assert page.locator('.rt-bag').is_visible()
     assert page.locator('dialog .rt-products').is_hidden()
+    if viewport['width'] < 750:
+        back = page.locator('[data-rt-shop-back]').bounding_box()
+        bag = page.locator('dialog .rt-bag').bounding_box()
+        assert back['height'] >= 44
+        assert abs(back['y'] + back['height'] - bag['y']) < 2
+        assert page.locator('dialog [data-rt-next]').is_hidden()
     page.locator('[data-rt-shop-back]').click()
     assert page.locator('.rt-bag').is_hidden()
     page.keyboard.press('Escape')
@@ -362,6 +368,12 @@ def test_watch_buy(browser, viewport):
     assert not dialog.evaluate('(d)=>d.open')
     page.locator('[data-rt-card-options]').click()
     assert page.locator('dialog .rt-products').is_visible()
+    if viewport['width'] < 750:
+        products = page.locator('dialog .rt-products').bounding_box()
+        back = page.locator('[data-rt-shop-back]').bounding_box()
+        assert products['height'] >= viewport['height'] * .6
+        assert abs(back['y'] + back['height'] - products['y']) < 2
+        assert page.locator('dialog [data-rt-prev]').is_hidden()
     page.locator('dialog select').first.select_option('102')
     page.evaluate('failNext=true')
     variant_button = page.locator('dialog [data-rt-cart] button[type="submit"]').first

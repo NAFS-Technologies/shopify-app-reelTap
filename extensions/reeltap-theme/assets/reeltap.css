@@ -72,6 +72,8 @@
 }
 
 /* Video-first player: existing video templates, commerce forms and consent behavior. */
+.rt-heading-actions{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px}
+.rt-browse-videos{display:inline-flex;align-items:center;min-height:44px;padding-inline:8px;color:inherit;font:inherit;font-size:.875em;text-underline-offset:3px}
 .rt-widget .rt-dialog.rt-immersive[open]:not(.rt-minimized){display:flex;flex-direction:column;overflow:hidden;isolation:isolate;width:min(1080px,calc(100vw - 40px));max-height:calc(100dvh - 40px);background:#161616}
 .rt-immersive .rt-toolbar{flex:none;position:static;justify-content:center;gap:4px;padding-block:6px}
 .rt-immersive .rt-toolbar [data-rt-close]{margin-inline-start:auto}

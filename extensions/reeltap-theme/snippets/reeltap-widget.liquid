@@ -7,7 +7,17 @@
 {% assign native_controls = true %}
 {% if watch_buy %}{% assign native_controls = false %}{% endif %}
 <div class="rt-widget rt-{{ rt_layout }}{% if watch_buy %} rt-watch-buy{% endif %}" data-reeltap data-rt-ui="immersive-v2" data-rt-section="{{ section.id | escape }}" data-rt-cart-adapter="{{ preset.cartAdapter | default: 'dawn' | escape }}" data-rt-hero-motion="{% if rt_layout == 'hero' and preset.heroMotion %}true{% else %}false{% endif %}" data-rt-prefetch="{% if preset.prefetch %}true{% else %}false{% endif %}" data-rt-assisted="{% if preset.assisted %}true{% else %}false{% endif %}" data-rt-mini="{% if preset.miniplayer %}true{% else %}false{% endif %}" {% if rtl_languages contains language %}dir="rtl"{% endif %} data-rt-strings="{{ rt_strings | escape }}" data-rt-experiment="{% if preset.experiment and rt_cta %}true{% else %}false{% endif %}" data-rt-tracking="{{ rt_tracking }}" data-rt-layout="{{ rt_layout | escape }}" data-rt-autoplay="{{ rt_autoplay }}" data-rt-previews="{{ rt_previews }}" data-rt-next="{{ rt_next }}" data-rt-widget="{{ block.id | escape }}" style="--rt-radius: {{ rt_radius }}px; --rt-mobile: {{ rt_mobile }}; --rt-desktop: {{ rt_desktop }}; --rt-bottom: {{ block.settings.floating_bottom }}px;{% if preset != blank %} --rt-gap: {{ preset.gap }}px; --rt-padding: {{ preset.padding }}px; --rt-width: {{ preset.maxWidth }}px; --rt-ratio: {{ preset.ratio }}; --rt-accent: {{ preset.accent }}; --rt-accent-text: {{ preset.accentText }}; {% unless preset.inheritTheme %}--rt-bg: {{ preset.background }}; --rt-text: {{ preset.text }};{% endunless %}{% endif %}" {{ block.shopify_attributes }}>
-  <div class="rt-heading-row"><h2>{{ rt_heading | escape_once }}</h2>{% if rt_previews %}<button class="rt-preview-toggle" type="button" data-rt-preview-toggle aria-pressed="false" hidden>{{ 'reeltap.pause_previews' | t | escape }}</button>{% endif %}</div>
+  <div class="rt-heading-row">
+    <h2>{{ rt_heading | escape_once }}</h2>
+    {% if rt_previews or block.settings.browse_videos_url != blank %}
+      <div class="rt-heading-actions">
+        {% if rt_previews %}<button class="rt-preview-toggle" type="button" data-rt-preview-toggle aria-pressed="false" hidden>{{ 'reeltap.pause_previews' | t | escape }}</button>{% endif %}
+        {% if block.settings.browse_videos_url != blank %}
+          <a class="rt-browse-videos" href="{{ block.settings.browse_videos_url | escape }}">{{ 'reeltap.browse_videos' | t | escape }}</a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
   {% if rt_layout == "recent" %}<p data-rt-recent-empty hidden>{{ 'reeltap.recent_empty' | t | escape }}</p>{% endif %}
   <div{% if watch_buy %} class="rt-buy-carousel"{% else %} style="display:contents"{% endif %}>
   <div class="rt-track">
